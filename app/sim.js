@@ -4,7 +4,7 @@ import * as AI from './ai.js'
 import { opponent, partner } from './notes.js'
 import { FIG } from './talk.js'
 // o: { lv Niveau des Autopiloten, bs/bd Staerke der Gegner, wenn du allein spielst / Gegenspieler bist, seats: [null, id, id], mut }
-export async function playGame(o, dealer, rnd) {
+export async function playGame(o, dealer, rnd) { // rnd: eigener Zufall fuers Geben, damit Messungen dieselben Karten vergleichen
   for (let passed = 0; ; passed++) {
     const g = E.deal((dealer + passed) % 3, rnd), ld = p => (g.fore - p + 3) % 3
     const who = p => { const d = g.contract ? g.declarer : null, s = d === 0 ? o.bs : o.bd; return { ...opponent(!p ? o.lv : d && d !== p ? partner(s) : s, d === p, p ? FIG[o.seats[p]].mut : o.mut || 0), id: p ? o.seats[p] : undefined, lead: ld(p), bid: g.bid.value, top: [0, 1, 2].map(j => j ? g.bid.top[(p + j) % 3] : 0) } }

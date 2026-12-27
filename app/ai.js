@@ -95,7 +95,13 @@ const PENALTY = { D: 15, G: 40, N: 0, NO: 0, DH: 30, GH: 60, NH: 0, NOH: 0 }
 const kind = m => (['C', 'S', 'H', 'D'].includes(m[0]) ? 'D' : m[0]) + m.slice(1)
 const pause = () => new Promise(r => setTimeout(r, 0))
 // Mittlerer Wert je Gebot, ueber zufaellige Skats; mit penalty: andere koennten selbst gern spielen
-export async function outlook(hand, { lead = 0, top = [0, 0, 0], samples = 24, penalty = true, alive = () => true } = {}) {
+export const memo = { on: null } // nur fuer Messungen: gleiche Blaetter nicht doppelt rechnen
+export async function outlook(hand, o = {}) {
+  if (!memo.on) return look(hand, o)
+  const key = [...hand].sort().join('') + (o.lead || 0) + (o.penalty === false ? 'h' : ''); if (!memo.on.has(key)) memo.on.set(key, await look(hand, { ...o, samples: 24 }))
+  return memo.on.get(key)
+}
+async function look(hand, { lead = 0, top = [0, 0, 0], samples = 24, penalty = true, alive = () => true } = {}) {
   const rest = DECK.filter(c => !hand.includes(c)), sum = TABLE.map(() => 0), run = {}
   const pairs = rest.flatMap((a, i) => rest.slice(i + 1).map(b => [a, b])); shuffle(pairs)
   const lead1 = TABLE.map(() => ({})) // welches Spiel traegt bei welchem Gebot?
