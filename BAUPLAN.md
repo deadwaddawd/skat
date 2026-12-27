@@ -49,4 +49,4 @@ Bis zu 100 Spiele unter `stammtisch.log`. `ui.past` ist ein geöffnetes altes Sp
 
 ## Testmodus
 
-„Über das Spiel“, dreimal auf eine freie Fläche tippen, Code GIG. Tipps und Autopilot auf wählbarem Niveau, Gegner auf Wunsch fest. Solche Spiele zählen nur mit, wenn „Spiele zählen mit“ an ist. Der Code steht im Quelltext und ist kein Schutz. Test: `test/dev.mjs`.
+„Über das Spiel“, dreimal auf eine freie Fläche tippen, Code GIG. Tipps und Autopilot auf wählbarem Niveau, Tempo bis „Sofort“ (`pace`), Gegner auf Wunsch fest. Solche Spiele zählen nur mit, wenn „Spiele zählen mit“ an ist. Der Code steht im Quelltext und ist kein Schutz. Test: `test/dev.mjs`.

@@ -14,7 +14,7 @@ const LEVELS = ['auto', 'leicht', 'mittel', 'schwer'], LNAME = { auto: 'Automati
 const fresh = () => ({
   v: 1, opp: ['lena', 'otto'], level: { mia: 'auto', otto: 'auto', lena: 'auto' }, match: null, stats: freshStats(), notes: freshNotes(),
   set: { len: 12, seeger: false, four: false, help: true, eyes: false, calm: false, one: false, look: 'wirtshaus', contra: false, bock: false, ramsch: 0, sound: true, buzz: true },
-  dev: { on: false, level: 80, tip: true, auto: false, fast: false, count: false, fix: false, opp: 60 }
+  dev: { on: false, level: 80, tip: true, auto: false, speed: 1, count: false, fix: false, opp: 60 }
 })
 let S = fresh()
 const ui = { view: 'start', sel: [], kind: null, ann: {}, sheet: null, say: {}, mood: {}, hold: null, helpFor: null, help: null, busy: null }
@@ -30,6 +30,7 @@ function restore(raw) {
   if (s.match && !(s.match.g?.hands?.length === 3 && s.match.seats?.length === 3)) s.match = null
   if (!LOOKS.some(l => l[0] === s.set.look)) s.set.look = 'wirtshaus'
   for (const k of ['level', 'opp']) if (!(s.dev[k] >= 0 && s.dev[k] <= 100)) s.dev[k] = d.dev[k]
+  if (![1, 3, 10, 0].includes(s.dev.speed)) s.dev.speed = 1
   s.stats = cleanStats(s.stats); s.notes = cleanNotes(s.notes); delete s.skill; S = s
 }
 // Die letzten 100 Spiele, getrennt vom Spielstand, damit das staendige Speichern schnell bleibt
@@ -74,7 +75,8 @@ function nextGame(again) {
 
 // Warten, das ein Tipp auf den Tisch abkuerzt
 let skip = null
-const sleep = ms => new Promise(r => { const t = setTimeout(done, S.dev.on && S.dev.auto && S.dev.fast ? ms * .15 : ms); function done() { clearTimeout(t); skip = null; r() } skip = done })
+const pace = () => !S.dev.on ? 1 : S.dev.speed ? 1 / S.dev.speed : 0, rush = () => pace() < .2 // Testmodus: Tempo
+const sleep = ms => new Promise(r => { const t = setTimeout(done, ms * pace()); function done() { clearTimeout(t); skip = null; r() } skip = done })
 const calm = () => S.set.calm
 
 function say(p, text, big) { ui.say[p] = { text, big }; bubbles(); clearTimeout(say['t' + p]); say['t' + p] = setTimeout(() => { delete ui.say[p]; bubbles() }, big ? 1900 : 2600) }
@@ -178,7 +180,7 @@ function result() {
 }
 // Nach jedem Spiel schreibt Mia mit; die Analyse liegt dann auch gleich bereit
 async function study() {
-  const g = G(); if (brain.state !== 'ready' || ui.an || g.contract.k === 'R') return
+  const g = G(); if (brain.state !== 'ready' || ui.an || g.contract.k === 'R' || (rush() && S.dev.auto && !counts(g))) return
   ui.an = 'wait'
   try {
     const a = await ask('analyse', g), me = g.bid.log.filter(b => b[0] === 0), out = me.find(b => b[1] === 'passe')
@@ -195,8 +197,8 @@ function endMatch() {
 }
 
 // ---------- Kleine Momente ----------
-function fx(cls, ms) { if (calm()) return; const el = $('#scene'); el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); clearTimeout(fx[cls]); fx[cls] = setTimeout(() => el.classList.remove(cls), ms) }
-const still = () => calm() || matchMedia('(prefers-reduced-motion:reduce)').matches
+function fx(cls, ms) { if (calm() || rush()) return; const el = $('#scene'); el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); clearTimeout(fx[cls]); fx[cls] = setTimeout(() => el.classList.remove(cls), ms) }
+const still = () => rush() || calm() || matchMedia('(prefers-reduced-motion:reduce)').matches
 function fox() { // der Fuchs tanzt bei Schneider oder Schwarz ueber den Tisch
   if (still()) return
   const el = document.createElement('div'); el.className = 'fox'; el.innerHTML = `<div>${who('fuchs')}</div>`; app.append(el); setTimeout(() => el.remove(), 3600)
@@ -286,14 +288,14 @@ function dev() {
     ;(done ? Promise.resolve({ do: 'next', text: '' }) : devMove(g)).then(x => { if (ui.tip === t) { Object.assign(t, x); draw() } }, e => console.error(e)); return
   }
   const t = ui.tip; if (!t.do) return
-  if (d.auto && !t.timer && (!ui.sheet || ui.sheet === 're' || done)) t.timer = setTimeout(() => { t.timer = 0; if (ui.tip === t && S.dev.on && S.dev.auto && ui.view === 'table' && !ui.hold && (!ui.sheet || ui.sheet === 're' || ui.sheet === 'result')) { ui.tip = null; devAct(t); draw() } }, (done ? 2600 : 800) * (d.fast ? .15 : 1))
+  if (d.auto && !t.timer && (!ui.sheet || ui.sheet === 're' || done)) t.timer = setTimeout(() => { t.timer = 0; if (ui.tip === t && S.dev.on && S.dev.auto && ui.view === 'table' && !ui.hold && (!ui.sheet || ui.sheet === 're' || ui.sheet === 'result')) { ui.tip = null; devAct(t); draw() } }, done ? Math.max(500, 2600 * pace()) : 800 * pace())
   if (done) return
   const drop = (t.drop || []).filter(c => !ui.sel.includes(c)), mark = t.do === 'play' ? [nodes.get(t.card), ui.sel[0] === t.card && $('#bar [data-do=play]')]
     : t.do === 'declare' ? drop.length ? drop.map(c => nodes.get(c)) : [ui.kind !== t.k ? $(`[data-kind=${t.k}]`) : t.ouvert && !ui.ann.ouvert ? $('[data-opt=ouvert]') : $('#bar [data-do=declare]')] : [$(`${t.do.endsWith('re') ? '#sheet' : '#bar'} [data-do=${t.do}]`)]
   mark.forEach(e => e && e.classList.add('rat'))
 }
 async function help() {
-  const g = G(); if (!S.set.help || ui.helpFor === g) return
+  const g = G(); if (!S.set.help || ui.helpFor === g || (rush() && S.dev.auto)) return
   ui.helpFor = g; ui.help = null
   if (brain.state === 'loading') await loadBrain()
   const v = await ask('advice', g.dealt[0], { lead: leadRel(g, 0) }).catch(() => null)
@@ -488,7 +490,7 @@ const SHEETS = {
   dev() {
     const d = S.dev, tg = (l, n, key) => `<button class="row ${d[key] ? 'on' : ''}" data-dev="${key}" aria-pressed="${d[key]}"><span>${l}<small>${n}</small></span><i class="tg"></i></button>`
     const range = (key, l) => `<label class="regler"><span>${l}: <b>${d[key]}</b></span><input type="range" min="0" max="100" value="${d[key]}" data-range="${key}"></label>`
-    return `<div class="pane pap"><h2>Testmodus</h2>${range('level', 'Niveau der Tipps und des Autopiloten')}${tg('Tipps zeigen', 'Markiert im Spiel, was du drücken sollst', 'tip')}${tg('Autopilot', 'Spielt für dich, auch das nächste Spiel', 'auto')}${tg('Schnelldurchlauf', 'Kurze Pausen, nur mit Autopilot', 'fast')}${tg('Gegner fest einstellen', 'Sonst passen sie sich an wie immer', 'fix')}${d.fix ? range('opp', 'Stärke der Gegner') : ''}${tg('Spiele zählen mit', 'Für Statistik, Liste und Einschätzung', 'count')}<div class="two">${btn('devoff', 'Ausschalten')}${btn('close', 'Fertig', 'm')}</div></div>`
+    return `<div class="pane pap"><h2>Testmodus</h2>${range('level', 'Niveau der Tipps und des Autopiloten')}${tg('Tipps zeigen', 'Markiert im Spiel, was du drücken sollst', 'tip')}${tg('Autopilot', 'Spielt für dich, auch das nächste Spiel', 'auto')}<div><div class="lab">Tempo</div><div class="seg">${[[1, 'Normal'], [3, '3-fach'], [10, '10-fach'], [0, 'Sofort']].map(([v, t]) => `<button class="${d.speed === v ? 'on' : ''}" data-speed="${v}">${t}</button>`).join('')}</div></div>${tg('Gegner fest einstellen', 'Sonst passen sie sich an wie immer', 'fix')}${d.fix ? range('opp', 'Stärke der Gegner') : ''}${tg('Spiele zählen mit', 'Für Statistik, Liste und Einschätzung', 'count')}<div class="two">${btn('devoff', 'Ausschalten')}${btn('close', 'Fertig', 'm')}</div></div>`
   },
   words: () => `<div class="pane dark ${L.land ? 'wide' : ''}"><h2>Begriffe</h2><div class="glossar">${Object.values(WORDS).map(([t, x]) => `<div><b>${t}</b>${x}</div>`).join('')}</div>${btn('close', 'Zurück', 'm')}</div>`,
   re: () => `<div class="pane dark"><h2>${nm(G().contraBy)} sagt Kontra!</h2><div>Das Spiel zählt jetzt doppelt. Bist du dir sicher? Mit ${wo('kontra', 'Re')} zählt es vierfach, für beide Seiten.</div><div class="two">${btn('nore', 'Weiterspielen')}${btn('re', 'Re sagen', 'm')}</div></div>`,
@@ -589,7 +591,7 @@ function word(k) { const el = $('#word'); el.hidden = !k; if (k) el.innerHTML = 
 function sheet() { const el = $('#sheet'), html = ui.sheet ? SHEETS[ui.sheet]() : ''; el.hidden = !html; if (el._h !== html) { const t = el._n === ui.sheet ? el.scrollTop : 0; el.innerHTML = el._h = html; el._n = ui.sheet; el.scrollTop = t } }
 
 function draw() {
-  app.classList.toggle('four', S.set.four); app.classList.toggle('calm', S.set.calm)
+  app.classList.toggle('four', S.set.four); app.classList.toggle('calm', S.set.calm || rush()); app.classList.toggle('flott', rush())
   start(); const t = ui.view === 'table'; for (const id of ['#scene', '#mid', '#bar', '#cards']) $(id).hidden = !t
   if (t) { cards(); scene(); middle() }
   bubbles(); sheet(); watch(); dev()
@@ -626,6 +628,7 @@ app.addEventListener('click', e => {
   if (b?.disabled || b?.tagName === 'A') return
   if (!b && e.target.closest('.trio')) { taps = Date.now() - tapAt < 700 ? taps + 1 : 1; tapAt = Date.now(); if (taps === 5) { taps = 0; ui.sheet = 'notes'; draw() } return }
   if (!b && ui.sheet === 'about' && e.target.closest('.pane')) { taps = Date.now() - tapAt < 1200 ? taps + 1 : 1; tapAt = Date.now(); if (taps === 3) { taps = 0; ui.wrong = false; ui.sheet = S.dev.on ? 'dev' : 'code'; draw(); $('#code')?.focus() } return }
+  if (d.speed) { S.dev.speed = +d.speed; save(); return draw() }
   if (d.dev) { S.dev[d.dev] = !S.dev[d.dev]; save(); return draw() }
   if (d.do) { document.querySelector('.fox')?.remove(); DO[d.do](); return draw() }
   if (d.card) return ui.hold ? skip?.() : tapCard(d.card)
