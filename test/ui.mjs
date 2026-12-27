@@ -7,7 +7,7 @@ const srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/
 const b = await chromium.launch(), c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), p = await c.newPage(), errs = []
 p.on('pageerror', e => errs.push(String(e))); p.on('console', m => m.type() === 'error' && errs.push(m.text()))
 fs.mkdirSync(out, { recursive: true }); const seen = {}, shot = async (n, max = 1) => { if ((seen[n] = (seen[n] || 0) + 1) <= max) { await p.waitForTimeout(420); await p.screenshot({ path: `${out}/${n}${seen[n] > 1 ? seen[n] : ''}.png` }) } }
-await p.addInitScript(([lvl]) => { Element.prototype.requestFullscreen = async () => {}; if (!localStorage.getItem('stammtisch.v1')) localStorage.setItem('stammtisch.v1', JSON.stringify({ v: 1, set: { len: 3 }, level: { mia: lvl, otto: lvl, lena: lvl } })) }, [lvl])
+await p.addInitScript(([lvl, look]) => { Element.prototype.requestFullscreen = async () => {}; if (!localStorage.getItem('stammtisch.v1')) localStorage.setItem('stammtisch.v1', JSON.stringify({ v: 1, set: { len: 3, look }, level: { mia: lvl, otto: lvl, lena: lvl } })) }, [lvl, process.env.LOOK || 'wirtshaus'])
 await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(500); await shot('start')
 // Prueft, ob Knoepfe im Bild liegen und nichts Wichtiges sich ueberdeckt
 const audit = async () => { const bad = await p.evaluate(() => { const o = [], W = innerWidth, H = innerHeight, r = e => e.getBoundingClientRect(); if (document.querySelector('#start:not([hidden])') || document.querySelector('#sheet:not([hidden])')) return o

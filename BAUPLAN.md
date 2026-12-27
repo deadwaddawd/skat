@@ -14,6 +14,7 @@ Skat gegen zwei Bots im Browser. Kein Server, kein Claude, kein Bauschritt: `app
 | `app/sw.js`, `app/manifest.webmanifest`, `app/icons/` | offline spielen, Symbol auf dem Startbildschirm |
 | `app/worker.js` | lässt `ai.js` im Hintergrund laufen |
 | `app/art.js` | Figuren, Karten, Wirtshaus |
+| `app/looks.js`, `app/looks/` | umschaltbare Designs: Figuren, Karten, Räume und Bedienteile; `basis.js` und `teile.js` sind das gemeinsame Werkzeug |
 | `app/main.js`, `app/index.html`, `app/style.css` | Ablauf, Anzeige, Bedienung, Speichern |
 
 Karten heißen intern wie bei SkatZero: Farbe `C S H D` (Kreuz, Pik, Herz, Karo), Wert `7 8 9 Q K T A J`.
@@ -23,6 +24,10 @@ Gespeichert wird in `localStorage` unter `stammtisch.v1`.
 Tests: `node test/engine.test.mjs`, `node test/features.test.mjs ref.json` (Vergleichsdaten mit `tools/reference.py`), `node test/notes.test.mjs`, `node test/offline.mjs`, `node test/adapt.mjs <temp> <sek>` (Anpassung im Zeitraffer), `node test/calibrate.mjs` (Skala eichen), `node test/arena.mjs`, `node test/ui.mjs`, `node test/screens.mjs`.
 
 Nach jeder Änderung in `app/`: `node tools/release.mjs`. Das trägt neue Versionen in `sw.js` ein.
+
+## Designs
+
+Gespeichert als `set.look`. `setLook` tauscht Figurennamen, Farbvariablen und die Zeichner in `art.js` aus; die Plätze `mia`, `otto`, `lena` und ihr Verhalten bleiben gleich. Kartenfarben kommen über die Klassen `sc ss sh sd`, damit „Vierfarbig“ überall wirkt. Ein neues Design braucht eine Datei in `looks/` mit denselben Exporten wie `nachtzug.js`, einen Eintrag in `looks.js` und Teile in `teile.js`. Einzelne SVG und PNG schreibt `node tools/grafik.mjs <ordner>`. Tests in einem Design: `LOOK=nachtzug node test/ui.mjs …`.
 
 ## Notizbuch (versteckt)
 

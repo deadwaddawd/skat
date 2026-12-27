@@ -1,7 +1,7 @@
 // Offline spielen. Die Liste schreibt tools/release.mjs.
 // <liste>
-const APP = 'app-215f8b4af4', KI = 'ki-f4a7f462f8'
-const FILES = ["./","LICENSES.txt","ai.js","art.js","bidding-data.js","brain.js","engine.js","features.js","fetch.js","fonts/barlow-semi-condensed-latin-500-normal.woff2","fonts/barlow-semi-condensed-latin-600-normal.woff2","fonts/barlow-semi-condensed-latin-700-normal.woff2","fonts/gochi-hand-latin-400-normal.woff2","fonts/rozha-one-latin-400-normal.woff2","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","kernel.wasm","main.js","manifest.webmanifest","net.js","notes.js","rules-bot.js","stats.js","style.css","talk.js","worker.js"]
+const APP = 'app-035e60f4d6', KI = 'ki-f4a7f462f8'
+const FILES = ["./","LICENSES.txt","ai.js","art.js","bidding-data.js","brain.js","engine.js","features.js","fetch.js","fonts/barlow-semi-condensed-latin-500-normal.woff2","fonts/barlow-semi-condensed-latin-600-normal.woff2","fonts/barlow-semi-condensed-latin-700-normal.woff2","fonts/caveat-brush-latin-400-normal.woff2","fonts/chewy-latin-400-normal.woff2","fonts/gochi-hand-latin-400-normal.woff2","fonts/grenze-gotisch-latin-700-normal.woff2","fonts/kalam-latin-700-normal.woff2","fonts/limelight-latin-400-normal.woff2","fonts/patrick-hand-latin-400-normal.woff2","fonts/rozha-one-latin-400-normal.woff2","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","kernel.wasm","looks.js","looks/basis.js","looks/gartenlaube.js","looks/nachtzug.js","looks/teile.js","looks/waldlichtung.js","main.js","manifest.webmanifest","net.js","notes.js","rules-bot.js","stats.js","style.css","talk.js","worker.js"]
 // </liste>
 const mine = k => k.startsWith('app-') || k.startsWith('ki-')
 addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))))

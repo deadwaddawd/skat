@@ -2,6 +2,7 @@
 import * as E from './engine.js'
 import { who, beer, cup, fingers, cardFace, cardName, label, SYM, SUITNAME, suitIcon, wall, sign } from './art.js'
 import { FIG, line, bidWord } from './talk.js'
+import { LOOKS, setLook, pack } from './looks.js'
 import { freshStats, cleanStats, FEATS, countGame, countMatch } from './stats.js'
 import { freshNotes, cleanNotes, takeNotes, noteBid, niveau, temp, read } from './notes.js'
 import { brain, ask, loadBrain } from './brain.js'
@@ -10,7 +11,7 @@ const $ = s => document.querySelector(s), app = $('#app'), KEY = 'stammtisch.v1'
 const LEVELS = ['auto', 'leicht', 'mittel', 'schwer'], LNAME = { auto: 'Automatisch', leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' }
 const fresh = () => ({
   v: 1, opp: ['lena', 'otto'], level: { mia: 'auto', otto: 'auto', lena: 'auto' }, match: null, stats: freshStats(), notes: freshNotes(),
-  set: { len: 12, seeger: false, four: false, help: true, eyes: false, calm: false, one: false }
+  set: { len: 12, seeger: false, four: false, help: true, eyes: false, calm: false, one: false, look: 'wirtshaus' }
 })
 let S = fresh()
 const ui = { view: 'start', sel: [], kind: null, ann: {}, sheet: null, say: {}, mood: {}, hold: null, helpFor: null, help: null, busy: null }
@@ -24,6 +25,7 @@ function restore(raw) {
   if (!Array.isArray(s.opp) || s.opp.length !== 2 || s.opp.some(o => !FIG[o])) s.opp = d.opp
   for (const k in s.level) if (!LEVELS.includes(s.level[k])) s.level[k] = 'auto'
   if (s.match && !(s.match.g?.hands?.length === 3 && s.match.seats?.length === 3)) s.match = null
+  if (!LOOKS.some(l => l[0] === s.set.look)) s.set.look = 'wirtshaus'
   s.stats = cleanStats(s.stats); s.notes = cleanNotes(s.notes); delete s.skill; S = s
 }
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) } catch (e) { return null } }
@@ -50,7 +52,7 @@ function nextGame(again) {
   const m = M(); if (!again) { m.n++; m.dealer = (m.dealer + 1) % 3 }
   m.g = E.deal(m.dealer); m.lim = null; m.skill = { ...S.notes.bot } // gilt fuer das ganze Spiel
   Object.assign(ui, { sel: [], kind: null, ann: {}, sheet: null, say: {}, mood: {}, hold: null, helpFor: null, help: null, deal: true, an: null, news: [] })
-  clearCards(); save(); go()
+  document.querySelector('.fox')?.remove(); clearCards(); save(); go()
 }
 
 // Warten, das ein Tipp auf den Tisch abkuerzt
@@ -329,7 +331,7 @@ function middle() {
     if (!small || land) s += `<div class="chips">${near.map(x => `<span class="chip ${x === v ? 'on' : x < v ? 'old' : ''}">${x}</span>`).join('')}</div>`
     if (S.set.help) {
       const list = [...E.SUITS, 'G'].map(k => [k, E.gameValue(g.hands[0], k)]), h = ui.help
-      s += `<div class="pap help"><b>${ui.helpFor !== g || h === null ? 'Reizhilfe rechnet …' : h ? `Dein Blatt trägt bis ${h}` : 'Reizhilfe: lieber passen'}</b>${small && !land ? '' : `<div>${list.map(([k, x]) => `<span>${SUITNAME[k]}<i style="${k === 'H' || k === 'D' ? 'color:#c42b27' : ''}">${x}</i></span>`).join('')}</div>`}</div>`
+      s += `<div class="pap help"><b>${ui.helpFor !== g || h === null ? 'Reizhilfe rechnet …' : h ? `Dein Blatt trägt bis ${h}` : 'Reizhilfe: lieber passen'}</b>${small && !land ? '' : `<div>${list.map(([k, x]) => `<span>${SUITNAME[k]}<i style="${k === 'H' || k === 'D' ? 'color:var(--rt)' : ''}">${x}</i></span>`).join('')}</div>`}</div>`
     }
     bar.push(btn('pass', 'Passen', '', !on), btn('bid', on ? (ask ? `Ja, ${v} halte ich` : `${v} sagen`) : 'Moment …', 'm', !on))
   } else if (g.phase === 'pick' && me) {
@@ -372,7 +374,7 @@ function start() {
   el.innerHTML = `<div class="room" style="height:${h}px">${wall(w, h)}${sign()}<div class="trio" style="top:${h - fw * 1.02 - 30}px">${order.map((f, i) => `<div style="transform:scale(${i === 1 ? .82 : 1.05});transform-origin:50% 100%">${who(f, i === 1 ? 'ruhig' : 'froh')}</div>`).join('')}</div><div class="rim" style="left:0;right:0;bottom:0;height:38px"></div>${order.map((f, i) => `<div class="pl" style="left:${w / 2 + (i - 1) * fw}px;bottom:6px">${FIG[f].name}</div>`).join('')}</div>
   <div class="st"><div class="seats">${order.map((f, i) => `<div class="${i === 1 ? 'seat off' : 'seat'}"><button data-swap="${f}" style="width:100%;min-height:44px" aria-label="${FIG[f].name} ${i === 1 ? 'an den Tisch holen' : 'zuschauen lassen'}"><b>${i === 1 ? 'schaut zu' : FIG[f].name}</b><span>${i === 1 ? 'an den Tisch holen' : FIG[f].art}</span></button>${i === 1 ? '' : `<button class="lvl" data-lvl="${f}">${LNAME[S.level[f]]}</button>`}</div>`).join('')}</div>
   ${m && !m.over ? btn('resume', `Weiterspielen, Spiel ${m.n} von ${m.len}`, 'm') : btn('new', 'Skat spielen', 'm')}
-  <div class="two three">${m && !m.over ? btn('new', 'Neue Partie') : btn('how', 'Bedienung')}${btn('rules', 'Hausregeln')}${btn('stats', 'Statistik')}</div>${load}
+  <div class="two">${m && !m.over ? btn('new', 'Neue Partie') : btn('how', 'Bedienung')}${btn('rules', 'Hausregeln')}${btn('stats', 'Statistik')}${btn('looks', 'Design')}</div>${load}
   <div class="note">${S.set.len} Spiele, Rommé folgt später. <button data-do="about" style="text-decoration:underline;min-height:44px">Über das Spiel</button>${install ? '<br><button data-do="install" style="text-decoration:underline;min-height:44px">Auf den Startbildschirm legen</button>' : ''}</div></div>`
   el.scrollTop = top
 }
@@ -386,14 +388,14 @@ function board(rows) {
 }
 const news = () => (ui.news || []).map(id => `<div class="news"><i>✓</i><span>Neuer Erfolg: <b>${FEATS.find(f => f[0] === id)[1]}</b></span></div>`).join('')
 const SHEETS = {
-  menu: () => `<div class="pane dark"><h2>Kurze Pause</h2>${btn('close', 'Weiterspielen', 'm')}<div class="two">${btn('score', 'Spielstand')}${btn('rules', 'Hausregeln')}${btn('stats', 'Statistik')}${btn('full', 'Vollbild')}${btn('how', 'Bedienung')}</div>${btn('home', 'Zur Startseite')}<div class="note">Der Stand ist gespeichert, du kannst jederzeit weiterspielen.</div></div>`,
+  menu: () => `<div class="pane dark"><h2>Kurze Pause</h2>${btn('close', 'Weiterspielen', 'm')}<div class="two">${btn('score', 'Spielstand')}${btn('rules', 'Hausregeln')}${btn('stats', 'Statistik')}${btn('looks', 'Design')}${btn('full', 'Vollbild')}${btn('how', 'Bedienung')}</div>${btn('home', 'Zur Startseite')}<div class="note">Der Stand ist gespeichert, du kannst jederzeit weiterspielen.</div></div>`,
   score: () => `<div class="pane dark"><h2>Spielstand</h2>${M().rows.length ? board(36) : '<div>Noch ist kein Spiel zu Ende.</div>'}${btn('close', 'Zurück', 'm')}</div>`,
   how: () => `<div class="pane dark"><h2>So geht’s</h2><div><b>Reizen:</b> „Ja“ hält das Gebot, „Passen“ steigt aus.</div><div><b>Drücken:</b> Zwei Karten antippen, dann das Spiel wählen.</div><div><b>Ausspielen:</b> Antippen hebt die Karte, ein zweiter Tipp spielt sie. Dunkle Karten darfst du gerade nicht legen.</div><div><b>Schneller:</b> Ein Tipp auf den Tisch überspringt die Wartezeit.</div><div><b>Drehen:</b> Du kannst das Handy jederzeit drehen.</div>${btn('close', 'Alles klar', 'm')}</div>`,
   about: () => `<div class="pane dark"><h2>Über das Spiel</h2><div>Das Spiel läuft ganz auf deinem Gerät. Karten, Züge und Spielstand verlassen es nicht.</div><div>Gegner auf „Automatisch“ merken sich, wie du spielst, und stellen sich auf dich ein. Auch das bleibt nur hier. <button data-do="tear" style="text-decoration:underline;min-height:44px">Gemerktes löschen</button></div><div>Die Gegner auf „Schwer“ und „Automatisch“ nutzen SkatZero, eine freie Skat-KI von Jimboom7 (MIT-Lizenz). „Automatisch“ passt sich dir an.</div><div>Alle Bots kennen nur ihre eigene Hand, das Reizen und die gespielten Karten.</div><a href="LICENSES.txt" style="color:#ffe3a0;padding:10px 0">Lizenztexte</a>${btn('close', 'Zurück', 'm')}</div>`,
   rules() {
     const o = S.set, seg = (l, key, a) => `<div><div class="lab">${l}</div><div class="seg">${a.map(([v, t]) => `<button class="${o[key] === v ? 'on' : ''}" data-set="${key}" data-val='${JSON.stringify(v)}'>${t}</button>`).join('')}</div></div>`
     const tg = (l, n, key) => `<button class="row ${o[key] ? 'on' : ''}" data-set="${key}" data-val="${!o[key]}" aria-pressed="${o[key]}"><span>${l}<small>${n}</small></span><i class="tg"></i></button>`
-    return `<div class="pane pap"><div><h2>Hausregeln</h2><div class="hand" style="color:#a33a2e">An diesem Tisch gilt:</div></div>${seg('Länge der Partie', 'len', [[3, '3'], [12, '12'], [24, '24'], [36, '36 Spiele']])}${seg('Abrechnung', 'seeger', [[false, 'Einfach'], [true, 'Seeger-Fabian']])}${M() && !M().over ? '<div style="color:#6b5038">Länge und Abrechnung gelten ab der nächsten Partie.</div>' : ''}${seg('Blatt', 'four', [[false, 'Zweifarbig'], [true, 'Vierfarbig']])}${tg('Reizhilfe', 'Zeigt, wie weit dein Blatt trägt', 'help')}${tg('Augen mitzählen', 'Zeigt den Stand während des Spiels', 'eyes')}${tg('Ein Tipp genügt', 'Karte fliegt sofort auf den Tisch', 'one')}${tg('Ruhiger Modus', 'Ohne Sprüche und Wackeln', 'calm')}${btn('close', 'Fertig', 'm')}</div>`
+    return `<div class="pane pap"><div><h2>Hausregeln</h2><div class="hand" style="color:var(--red)">An diesem Tisch gilt:</div></div>${seg('Länge der Partie', 'len', [[3, '3'], [12, '12'], [24, '24'], [36, '36 Spiele']])}${seg('Abrechnung', 'seeger', [[false, 'Einfach'], [true, 'Seeger-Fabian']])}${M() && !M().over ? '<div style="color:#6b5038">Länge und Abrechnung gelten ab der nächsten Partie.</div>' : ''}${seg('Blatt', 'four', [[false, 'Zweifarbig'], [true, 'Vierfarbig']])}${tg('Reizhilfe', 'Zeigt, wie weit dein Blatt trägt', 'help')}${tg('Augen mitzählen', 'Zeigt den Stand während des Spiels', 'eyes')}${tg('Ein Tipp genügt', 'Karte fliegt sofort auf den Tisch', 'one')}${tg('Ruhiger Modus', 'Ohne Sprüche und Wackeln', 'calm')}${btn('close', 'Fertig', 'm')}</div>`
   },
   last() { const l = G().last; return `<div class="pane dark"><h2>Letzter Stich</h2><div class="trk">${l.cards.map(([p, c]) => `<div>${cardFace(c)}${nm(p)}</div>`).join('')}</div><div>Ging an ${l.win ? nameOf(l.win) : 'dich'}: ${E.points(l.cards.map(t => t[1]))} Augen.</div>${btn('close', 'Zurück', 'm')}</div>` },
   quit: () => `<div class="pane dark"><h2>Neue Partie?</h2><div>Die laufende Partie geht dabei verloren.</div><div class="two">${btn('close', 'Abbrechen')}${btn('fresh', 'Neu anfangen', 'm')}</div></div>`,
@@ -406,7 +408,7 @@ const SHEETS = {
     let calc = r.k === 'N' ? `<p>${r.parts[0][0]} zählt fest ${r.parts[0][1]}</p>` : `<p>${r.parts.map(([t, n], i) => i ? `${t} ${n}` : t).join(', ')}</p><div>${r.over ? `Nötig wären ${r.value} gewesen` : `${r.factor} mal ${r.base} für ${name}`}</div>`
     if (!r.won) calc += `<div>Verloren zählt doppelt minus</div>`
     if (m.seeger) calc += `<div>Seeger-Fabian: ${r.won ? '50 dazu' : '50 ab, je 40 für die Gegner'}</div>`
-    const left = `<div class="res"><div><h2>${head}</h2><div style="font-weight:600;font-size:1.05rem;margin-top:5px">${sub}</div></div><div class="pap calc"><div><span class="hand" style="color:#a33a2e">So wird gerechnet</span>${calc}</div><strong style="${r.won ? '' : 'color:#a33a2e'}">${sgn(r.score)}</strong></div><div class="quotes">${(r.quotes || []).map(q => `<div class="quote">${who(q.who, q.mood, 'face')}<p>„${q.text}“</p></div>`).join('')}</div></div>`
+    const left = `<div class="res"><div><h2>${head}</h2><div style="font-weight:600;font-size:1.05rem;margin-top:5px">${sub}</div></div><div class="pap calc"><div><span class="hand" style="color:var(--red)">So wird gerechnet</span>${calc}</div><strong style="${r.won ? '' : 'color:var(--red)'}">${sgn(r.score)}</strong></div><div class="quotes">${(r.quotes || []).map(q => `<div class="quote">${who(q.who, q.mood, 'face')}<p>„${q.text}“</p></div>`).join('')}</div></div>`
     return `<div class="pane dark wide"><div class="res ${L.land ? 'wide' : ''}">${left}<div class="res">${board(L.land ? 3 : 5)}${news()}<div class="two">${btn('hands', 'Alle Karten')}${btn('review', 'Spielanalyse')}</div><div style="display:grid">${btn('next', m.n >= m.len ? 'Endstand' : `Spiel ${m.n + 1} geben`, 'm')}</div></div></div></div>`
   },
   review() {
@@ -432,11 +434,12 @@ const SHEETS = {
   },
   // Versteckt: fuenfmal auf die Figuren der Startseite tippen
   notes() {
-    const s = S.notes, { list, bid } = read(s), big = (n, t) => `<div><b style="color:#a33a2e">${n}</b>${t}</div>`
-    return `<div class="pane pap ${L.land ? 'wide' : ''}"><div><h2>Notizbuch</h2><div class="hand" style="color:#a33a2e;margin-top:3px">${s.games ? `${s.games} ${s.games === 1 ? 'Spiel' : 'Spiele'} mitgeschrieben` : 'Noch leer'}</div></div>
+    const s = S.notes, { list, bid } = read(s), big = (n, t) => `<div><b style="color:var(--red)">${n}</b>${t}</div>`
+    return `<div class="pane pap ${L.land ? 'wide' : ''}"><div><h2>Notizbuch</h2><div class="hand" style="color:var(--red);margin-top:3px">${s.games ? `${s.games} ${s.games === 1 ? 'Spiel' : 'Spiele'} mitgeschrieben` : 'Noch leer'}</div></div>
       <div class="figs">${big(niveau(s), 'Niveau')}${big(niveau(s, 'solo'), 'als Alleinspieler')}${big(niveau(s, 'def'), 'im Gegenspiel')}${big(Math.round((s.bot.solo + s.bot.def) / 2), 'Gegner jetzt')}${big(Math.round(s.bot.solo), 'wenn du allein spielst')}${big(Math.round(s.bot.def), 'wenn du Gegenspieler bist')}</div>
       <div class="marks">${list.map(a => `<div><span>${a.name}</span><em class="${a.r >= .06 ? 'bad' : a.r < .02 ? 'good' : ''}">${a.mark}</em></div>`).join('')}${bid ? `<div><span>${bid}</span></div>` : ''}</div>${btn('close', 'Zurück', 'm')}</div>`
   },
+  looks: () => `<div class="pane dark"><h2>Design</h2><div class="looks">${LOOKS.map(([k, t, x]) => { const P = pack(k); return `<button class="look ${S.set.look === k ? 'on' : ''}" data-set="look" data-val='"${k}"' aria-pressed="${S.set.look === k}"><div class="bild">${wall(320, 150, P)}<div>${['lena', 'mia', 'otto'].map(f => who(f, 'froh', '', '', P)).join('')}</div></div><b>${t}</b><small>${x}</small></button>` }).join('')}</div>${btn('close', 'Fertig', 'm')}</div>`,
   tear: () => `<div class="pane dark"><h2>Gemerktes löschen?</h2><div>Die Gegner lernen dich dann neu kennen. Spielstand und Statistik bleiben.</div><div class="two">${btn('about', 'Abbrechen')}${btn('torn', 'Löschen', 'm')}</div></div>`,
   wipe: () => `<div class="pane dark"><h2>Wirklich zurücksetzen?</h2><div>Alle Zahlen und Erfolge gehen verloren. Die laufende Partie bleibt.</div><div class="two">${btn('stats', 'Abbrechen')}${btn('wiped', 'Zurücksetzen', 'm')}</div></div>`,
   final() {
@@ -469,7 +472,7 @@ const DO = {
   close: () => { ui.sheet = ui.view === 'table' && G()?.phase === 'done' ? (M().over ? 'final' : 'result') : null },
   home: () => { run++; ui.view = 'start'; ui.sheet = null; ui.say = {}; ui.think = null; ui.hold = null; clearCards(); if (M()?.over) S.match = null; save(); wake?.release?.().catch(() => {}) },
   new: () => { if (M() && !M().over) ui.sheet = 'quit'; else begin(newMatch) }, fresh: () => begin(newMatch), resume: () => begin(() => { ui.deal = true; go() }),
-  notes: () => { ui.sheet = 'notes' }, tear: () => { ui.sheet = 'tear' }, torn: () => { S.notes = freshNotes(); save(); ui.sheet = 'about' },
+  notes: () => { ui.sheet = 'notes' }, looks: () => { ui.sheet = 'looks' }, tear: () => { ui.sheet = 'tear' }, torn: () => { S.notes = freshNotes(); save(); ui.sheet = 'about' },
   review: () => { analyse() }, stats: () => { ui.sheet = 'stats' }, wipe: () => { ui.sheet = 'wipe' }, wiped: () => { S.stats = freshStats(); save(); ui.sheet = 'stats' }, install: () => { install?.prompt(); install = null },
   nowait: () => { const f = ui.after; ui.after = null; ui.sheet = null; f?.() }, reload: () => loadBrain(),
   pass: () => myBid(false), bid: () => myBid(true), take: () => pickup(false), hand: () => pickup(true), declare: myGame,
@@ -485,13 +488,13 @@ app.addEventListener('click', e => {
   if (d.card) return ui.hold ? skip?.() : tapCard(d.card)
   if (d.kind) { ui.kind = d.kind; ui.ann = {}; if (d.kind === 'N' && !E.canNull(G(), false)) ui.ann.ouvert = true; return draw() }
   if (d.opt) { ui.ann[d.opt] = !ui.ann[d.opt]; if (d.opt === 'ouvert' && ui.ann.ouvert && ui.kind !== 'N') ui.ann.schneider = ui.ann.schwarz = true; if (d.opt === 'schwarz' && ui.ann.schwarz) ui.ann.schneider = true; if (d.opt === 'schneider' && !ui.ann.schneider) ui.ann.schwarz = ui.ann.ouvert = false; if (d.opt === 'schwarz' && !ui.ann.schwarz) ui.ann.ouvert = false; return draw() }
-  if (d.set) { S.set[d.set] = JSON.parse(d.val); if (d.set === 'help') ui.helpFor = null; save(); if (d.set === 'help' && G()?.phase === 'bid' && ui.view === 'table') help(); return draw() }
+  if (d.set) { S.set[d.set] = JSON.parse(d.val); if (d.set === 'help') ui.helpFor = null; if (d.set === 'look' && setLook(S.set.look)) { ui.say = {}; clearCards() } save(); if (d.set === 'help' && G()?.phase === 'bid' && ui.view === 'table') help(); return draw() }
   if (d.lvl) { S.level[d.lvl] = LEVELS[(LEVELS.indexOf(S.level[d.lvl]) + 1) % 4]; save(); if (needsNets()) loadBrain(); return draw() }
   if (d.swap) { // Zuschauer kommt an den Tisch, dafuer steht jemand auf
     if (M() && !M().over) { ui.sheet = 'locked'; return draw() }
     const kb = Object.keys(FIG).find(f => !S.opp.includes(f)); if (d.swap === kb) S.opp = [S.opp[1], kb]; else S.opp = S.opp.map(o => o === d.swap ? kb : o); save(); return draw()
   }
-  if (e.target.id === 'sheet') { if (['menu', 'score', 'stats', 'notes', 'how', 'about', 'rules', 'last', 'quit', 'locked'].includes(ui.sheet)) { DO.close(); draw() } return }
+  if (e.target.id === 'sheet') { if (['menu', 'score', 'stats', 'notes', 'looks', 'how', 'about', 'rules', 'last', 'quit', 'locked'].includes(ui.sheet)) { DO.close(); draw() } return }
   if (!e.target.closest('#start, #sheet')) skip?.()
 })
 SHEETS.locked = () => `<div class="pane dark"><h2>Erst fertig spielen</h2><div>In der laufenden Partie bleiben die Plätze besetzt. Mit „Neue Partie“ kannst du danach tauschen.</div>${btn('close', 'Alles klar', 'm')}</div>`
@@ -506,7 +509,7 @@ brain.onchange = () => {
 }
 
 function boot(hot) {
-  restore(hot?.S || load())
+  restore(hot?.S || load()); setLook(S.set.look)
   if (M()?.lim && !Array.isArray(M().lim)) M().lim = null
   window.claude?.hot?.snapshot?.(() => ({ S: JSON.parse(JSON.stringify(S)) }))
   navigator.storage?.persist?.().catch(() => {}) // bittet den Browser, Notizen und Stand nicht aufzuraeumen

@@ -1,5 +1,6 @@
 // Gezeichnete Figuren, Karten und Wirtshaus. Alles eigene SVG-Grafik.
 // ---------- Gesichter ----------
+import { karte } from './looks/basis.js'
 const INK='#2a1d1a'
 function face(m,o={}){const y=o.y||94,dx=o.dx||19,c=o.brow||INK,w=o.bw||4.5,e=[]
  const L=100-dx,R=100+dx
@@ -40,7 +41,12 @@ fuchs:()=>`<path d="M100 60Q52 66 34 24q-20 14-14 44q-12 0-8 12" fill="#6b3f95"/
  <path d="M66 100q9-10 18 1M116 101q9-11 18-1" stroke="${INK}" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M90 143q10-6 20 0q-2 10-10 11q-8-1-10-11Z" fill="${INK}"/>
  <path d="M56 78q44-34 88 0l-4 9q-40-28-80 0Z" fill="#f7e2a0"/><g fill="#c4473a"><circle cx="76" cy="75" r="4"/><circle cx="100" cy="69" r="4"/><circle cx="124" cy="75" r="4"/></g>
  <path d="M160 200l-14-34 14-6 12 40" fill="#e0702f" opacity="0"/>`}
-export const who=(n,m='ruhig',s='',st='')=>`<svg viewBox="0 0 200 200" class="${s}" style="${st}">${CH[n](m)}</svg>`
+// Anderes Design: Figuren, Karten und Raum kommen dann aus looks/
+let Q=null,QT=null,QH='',cache={}
+export function useLook(p,t,h){Q=p;QT=t;QH=h;cache={}}
+const keep=(k,f)=>cache[k]??=f()
+const pic=(P,n,m)=>P?(n==='fuchs'?P.tier():P.figur[n](m)):CH[n](m)
+export const who=(n,m='ruhig',s='',st='',P=Q)=>`<svg viewBox="0 0 200 200" class="${s}" style="${st}">${pic(P,n,m)}</svg>`
 // ---------- Bildkarten: oben Figur, unten gespiegelt ----------
 function court(r,k){const red='hd'.includes(k),A=red?'#c42b27':'#26415e',B='#e4aa33',S='#f6cfae',H={h:'#c98a35',d:'#8c4a22',s:'#2e2630',c:'#6a4327'}[k]
  const coat=`<path d="M14 104q2-34 34-40h24q32 6 34 40Z" fill="${A}"/><path d="M48 64l12 14 12-14 6 40H42Z" fill="${B}"/><path d="M60 78v26" stroke="${A}" stroke-width="2.500"/><g fill="${A}"><circle cx="52" cy="90" r="2.500"/><circle cx="68" cy="90" r="2.500"/></g><path d="M18 92q8 6 20 5M102 92q-8 6-20 5" stroke="${B}" stroke-width="4" fill="none"/>`
@@ -66,6 +72,7 @@ export const cardName = c => SUITNAME[c[0]] + ' ' + ({ A: 'Ass', T: 'Zehn', K: '
 export const suitIcon = (k, cls = '') => `<svg class="suit s${SUIT[k]} ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[SUIT[k]]}"/></svg>`
 // Karte als SVG; die Farben kommen aus CSS, damit das vierfarbige Blatt nur ein Schalter ist
 export function cardFace(c) {
+  if (Q) return keep(c, () => (c === '#' ? Q.back() : karte({ ...Q.farben, bild: Q.bild, ass: Q.ass, naht: Q.naht, rand: Q.rand_ }, SUIT[c[0]], label(c))).replace(' width="100" height="142">', '>'))
   if (c === '#') return `<svg viewBox="0 0 100 142">${BACK}</svg>`
   const k = SUIT[c[0]], r = label(c)
   let b = `<rect width="100" height="142" rx="9" fill="#fcf7ea"/><rect x=".5" y=".5" width="99" height="141" rx="8.500" fill="none" stroke="#d9cba8"/>`
@@ -76,7 +83,9 @@ export function cardFace(c) {
   return `<svg viewBox="0 0 100 142">${b}</svg>`
 }
 let n = 0
-export function wall(w, h, lamps = w > 300 ? [w * .32, w * .68] : [w * .5]) {
+export function wall(w, h, P = Q) {
+  if (P) return keep(`${P.name} ${w} ${h}`, () => P.szene(w, h).replace('<svg ', '<svg class="wall" aria-hidden="true" '))
+  const lamps = w > 300 ? [w * .32, w * .68] : [w * .5]
   const id = 'g' + n++; let g = `<rect width="${w}" height="${h}" fill="#7d4f36"/>`
   for (let i = 0; i < w; i += 34) g += `<rect x="${i}" width="17" height="${h}" fill="#875840"/><path d="M${i + 8.5} ${h * .2}l4 6-4 6-4-6ZM${i + 25.5} ${h * .45}l4 6-4 6-4-6Z" fill="#a06d4c"/>`
   g += `<rect y="${h * .66}" width="${w}" height="${h}" fill="#4f2e1c"/><rect y="${h * .66}" width="${w}" height="5" fill="#8a5a38"/>`
@@ -84,8 +93,9 @@ export function wall(w, h, lamps = w > 300 ? [w * .32, w * .68] : [w * .5]) {
   for (const c of lamps) g += `<path d="M${c} 0v14" stroke="#23140c" stroke-width="3"/><circle cx="${c}" cy="34" r="120" fill="url(#${id})"/><path d="M${c - 26} 34q4-22 26-22t26 22Z" fill="#2f6b55"/><ellipse cx="${c}" cy="34" rx="26" ry="5" fill="#ffe9a8"/>`
   return `<svg class="wall" width="${w}" height="${h}" aria-hidden="true"><defs><radialGradient id="${id}"><stop stop-color="#ffdf8f" stop-opacity=".6"/><stop offset="1" stop-color="#ffdf8f" stop-opacity="0"/></radialGradient></defs>${g}</svg>`
 }
-export const sign = () => `<svg class="sign" viewBox="0 0 340 158" role="img" aria-label="Stammtisch"><path d="M60 0v44M280 0v44" stroke="#23140c" stroke-width="5"/><rect x="8" y="42" width="324" height="108" rx="16" fill="#28604d" stroke="#e6b45a" stroke-width="6"/><rect x="19" y="53" width="302" height="86" rx="8" fill="none" stroke="#e6b45a" stroke-width="1.5"/><text x="170" y="111" text-anchor="middle" font-family="Rozha One, serif" font-size="46" fill="#fbf0d6">Stammtisch</text></svg>`
+const bare = (s, w, h) => s.replace(` width="${w}" height="${h}"`, ' aria-hidden="true"')
+export const sign = () => Q ? QT.schild.replace(' width="340" height="158"', ' class="sign" role="img" aria-label="Stammtisch"') : `<svg class="sign" viewBox="0 0 340 158" role="img" aria-label="Stammtisch"><path d="M60 0v44M280 0v44" stroke="#23140c" stroke-width="5"/><rect x="8" y="42" width="324" height="108" rx="16" fill="#28604d" stroke="#e6b45a" stroke-width="6"/><rect x="19" y="53" width="302" height="86" rx="8" fill="none" stroke="#e6b45a" stroke-width="1.5"/><text x="170" y="111" text-anchor="middle" font-family="Rozha One, serif" font-size="46" fill="#fbf0d6">Stammtisch</text></svg>`
 // Kleine Dinge auf dem Tresen
-export const beer = () => `<svg viewBox="0 0 40 48" aria-hidden="true"><path d="M29 17h6q4 0 4 5v8q0 6-7 6h-3" fill="none" stroke="#f1e6c8" stroke-width="4"/><path d="M5 12h26l-2 34H7Z" fill="#d99a2b"/><path d="M11 18l1 24M18 18v24M25 18l-1 24" stroke="#f4c55e" stroke-width="2.500"/><path d="M3 13q-2-8 6-8q4-6 10-3q7-4 10 3q7 1 4 8q-2 4-6 2q-3 4-7 0q-4 4-8 0q-6 3-9-2Z" fill="#fff6e0"/></svg>`
-export const cup = () => `<svg viewBox="0 0 40 48" aria-hidden="true"><path class="dampf" d="M14 18q-4-5 0-9t0-8M23 18q-4-5 0-9t0-8" stroke="#fff8" stroke-width="2.500" fill="none" stroke-linecap="round"/><path d="M30 26q9-1 8 6t-10 6" fill="none" stroke="#f4efe4" stroke-width="3.500"/><path d="M4 23h27q0 17-8 20H12q-8-3-8-20Z" fill="#f4efe4"/><path d="M4 28h27" stroke="#b9503a" stroke-width="2.500"/><path d="M2 45h32" stroke="#e0d3b4" stroke-width="4" stroke-linecap="round"/></svg>`
-export const fingers = () => `<svg viewBox="0 0 60 34" aria-hidden="true">${[4, 17, 30, 43].map((x, i) => `<rect class="finger" style="animation-delay:${i * .09}s" x="${x}" y="${i % 3 ? 4 : 8}" width="12" height="26" rx="6" fill="#eeb08c" stroke="#d38e69" stroke-width="1.500"/>`).join('')}</svg>`
+export const beer = () => Q ? bare(Q.trunk[0](), 48, 60) : `<svg viewBox="0 0 40 48" aria-hidden="true"><path d="M29 17h6q4 0 4 5v8q0 6-7 6h-3" fill="none" stroke="#f1e6c8" stroke-width="4"/><path d="M5 12h26l-2 34H7Z" fill="#d99a2b"/><path d="M11 18l1 24M18 18v24M25 18l-1 24" stroke="#f4c55e" stroke-width="2.500"/><path d="M3 13q-2-8 6-8q4-6 10-3q7-4 10 3q7 1 4 8q-2 4-6 2q-3 4-7 0q-4 4-8 0q-6 3-9-2Z" fill="#fff6e0"/></svg>`
+export const cup = () => Q ? bare(Q.trunk[1](), 48, 60) : `<svg viewBox="0 0 40 48" aria-hidden="true"><path class="dampf" d="M14 18q-4-5 0-9t0-8M23 18q-4-5 0-9t0-8" stroke="#fff8" stroke-width="2.500" fill="none" stroke-linecap="round"/><path d="M30 26q9-1 8 6t-10 6" fill="none" stroke="#f4efe4" stroke-width="3.500"/><path d="M4 23h27q0 17-8 20H12q-8-3-8-20Z" fill="#f4efe4"/><path d="M4 28h27" stroke="#b9503a" stroke-width="2.500"/><path d="M2 45h32" stroke="#e0d3b4" stroke-width="4" stroke-linecap="round"/></svg>`
+export const fingers = () => `<svg viewBox="0 0 60 34" aria-hidden="true">${[4, 17, 30, 43].map((x, i) => `<rect class="finger" style="animation-delay:${i * .09}s" x="${x}" y="${i % 3 ? 4 : 8}" width="12" height="26" rx="6" fill="${QH || '#eeb08c'}" stroke="#0003" stroke-width="1.500"/>`).join('')}</svg>`
