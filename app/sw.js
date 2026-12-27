@@ -1,0 +1,17 @@
+// Offline spielen. Die Liste schreibt tools/release.mjs.
+// <liste>
+const APP = 'app-215f8b4af4', KI = 'ki-f4a7f462f8'
+const FILES = ["./","LICENSES.txt","ai.js","art.js","bidding-data.js","brain.js","engine.js","features.js","fetch.js","fonts/barlow-semi-condensed-latin-500-normal.woff2","fonts/barlow-semi-condensed-latin-600-normal.woff2","fonts/barlow-semi-condensed-latin-700-normal.woff2","fonts/gochi-hand-latin-400-normal.woff2","fonts/rozha-one-latin-400-normal.woff2","icons/icon-192.png","icons/icon-512.png","icons/maskable-512.png","kernel.wasm","main.js","manifest.webmanifest","net.js","notes.js","rules-bot.js","stats.js","style.css","talk.js","worker.js"]
+// </liste>
+const mine = k => k.startsWith('app-') || k.startsWith('ki-')
+addEventListener('install', e => e.waitUntil(caches.open(APP).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))))
+// Eine neue Fassung uebernimmt erst, wenn das Spiel geschlossen wurde; eine laufende Partie bleibt also ungestoert
+addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => mine(k) && k !== APP && k !== KI).map(k => caches.delete(k)))).then(() => clients.claim())))
+addEventListener('fetch', e => {
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return
+  const ki = u.pathname.includes('/models/')
+  e.respondWith(caches.open(ki ? KI : APP).then(async c => {
+    const hit = await c.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await c.match('./')); if (hit) return hit
+    const r = await fetch(e.request); if (ki && r.ok) { const copy = r.clone(); e.waitUntil(c.put(e.request, copy)) } return r
+  }))
+})

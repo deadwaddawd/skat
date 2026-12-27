@@ -1,0 +1,10 @@
+// Erster Besuch online, danach Server aus: Spiel und Skat-KI muessen weiterlaufen
+import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'), root = new URL('../app/', import.meta.url).pathname, T = { js: 'text/javascript', html: 'text/html', css: 'text/css', webmanifest: 'application/manifest+json', png: 'image/png' }; let hits = []
+const srv = http.createServer((q, r) => { hits.push(q.url); const u = q.url.replace('/skat', ''), f = path.join(root, u === '/' ? 'index.html' : u.split('?')[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end() } r.writeHead(200, { 'content-type': T[f.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-store' }); fs.createReadStream(f).pipe(r) }).listen(0)
+const b = await chromium.launch(), c = await b.newContext({ viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true }), p = await c.newPage(), errs = [], url = `http://localhost:${srv.address().port}/skat/`
+p.on('pageerror', e => errs.push(String(e))); await p.goto(url); const ready = () => p.waitForFunction(() => !document.querySelector('.meter') && navigator.serviceWorker.controller, null, { timeout: 20000 }); await p.waitForTimeout(300); await ready(); await p.waitForTimeout(1500)
+const cached = await p.evaluate(async () => { const o = {}; for (const k of await caches.keys()) o[k] = (await (await caches.open(k)).keys()).length; return o }); const double = hits.filter(h => h.includes('models')).length
+srv.closeAllConnections(); await new Promise(r => srv.close(r)); await c.setOffline(true); await p.reload(); await p.waitForTimeout(500); await ready()
+await p.click('[data-do=new]'); await p.waitForFunction(() => stammtisch.ui.help !== null || stammtisch.state().match?.g?.phase !== 'bid', null, { timeout: 15000 })
+console.log('offline ok', cached, 'Modellabrufe', double, 'Fehler', errs); await b.close()

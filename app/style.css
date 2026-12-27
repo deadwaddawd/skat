@@ -1,0 +1,163 @@
+@font-face{font-family:"Barlow Semi Condensed";font-weight:500;src:url(fonts/barlow-semi-condensed-latin-500-normal.woff2)}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:600;src:url(fonts/barlow-semi-condensed-latin-600-normal.woff2)}
+@font-face{font-family:"Barlow Semi Condensed";font-weight:700;src:url(fonts/barlow-semi-condensed-latin-700-normal.woff2)}
+@font-face{font-family:"Rozha One";src:url(fonts/rozha-one-latin-400-normal.woff2)}
+@font-face{font-family:"Gochi Hand";src:url(fonts/gochi-hand-latin-400-normal.woff2)}
+:root{color-scheme:light;--t:#28604d;--t2:#1a4437;--w:#8a5533;--a:#f0b93a;--as:#b27f17;--b:#4c2c19;--bs:#2f1a0e;--cream:#fbf3df;--ink:#33211a;--red:#a33a2e;
+  --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px);--lft:env(safe-area-inset-left,0px);--rgt:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;min-width:0;margin:0}
+html,body{height:100%;overflow:hidden;background:var(--t2);overscroll-behavior:none}
+body{font:500 1rem/1.25 "Barlow Semi Condensed",system-ui,sans-serif;color:var(--cream);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+[hidden]{display:none!important}
+h2{font:400 1.9rem/1.05 "Rozha One",serif}
+.hand{font:400 1.25rem/1.1 "Gochi Hand",cursive}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #ffe9a3;outline-offset:2px}
+#app{position:fixed;inset:0;overflow:clip;background:radial-gradient(ellipse at 50% 32%,#ffffff2e,transparent 62%),radial-gradient(ellipse at 50% 40%,var(--t),var(--t2) 105%)}
+#scene,#cards,#bubbles{position:absolute;inset:0;pointer-events:none}
+.suit{width:1em;height:1em;vertical-align:-.12em;fill:currentColor}
+.sc,.ss{fill:#1f2529}.sh,.sd{fill:#c42b27}
+.four .sc{fill:#1f2529}.four .ss{fill:#1d7a4c}.four .sd{fill:#d9700f}
+.on-dark .suit{fill:currentColor}
+
+/* Szene */
+.wall{position:absolute;left:0;top:0;display:block}
+.box{position:absolute;overflow:hidden}
+.rim{position:absolute;background:linear-gradient(#fff3,transparent 18%,transparent 80%,#0004),repeating-linear-gradient(1deg,#0000 0 5px,#0000000f 5px 7px),var(--w);box-shadow:0 5px 12px #0006}
+.fig{position:absolute;transition:transform .35s cubic-bezier(.3,1.4,.6,1)}
+.fig svg{display:block;width:100%;height:100%}
+.fig.now{transform:translateY(-4%) scale(1.05)}.fig.back{transform:translateY(7%) scale(.94)}
+.fig.think{animation:think 1.6s ease-in-out infinite}
+@keyframes think{50%{transform:rotate(-2.2deg) translateY(-2%)}}
+.pl{position:absolute;transform:translateX(-50%);background:linear-gradient(#f4d98f,#cf9f45);color:#3b2408;border-radius:6px;font-weight:700;font-size:.95rem;padding:3px 9px;box-shadow:0 2px 3px #0006,inset 0 0 0 1px #8f661f;white-space:nowrap}
+.pl.quiet{background:#e9dcc0;font-weight:600;font-size:.85rem}
+.pl.solo{background:linear-gradient(#ffe27d,#f0b93a);box-shadow:0 2px 3px #0006,0 0 0 2px #fff3c4}
+.pl small{font-weight:600;font-size:.8rem;margin-left:5px;opacity:.85}
+.slate{position:absolute;background:#2b3432;border:4px solid #9a6a3c;border-radius:6px;font:400 1rem/1.05 "Gochi Hand",cursive;color:#f2f0e4;padding:5px 8px;box-shadow:0 3px 6px #0006}
+.menu{position:absolute;pointer-events:auto;width:44px;height:44px;border-radius:12px;background:var(--b);box-shadow:0 3px 0 var(--bs),0 5px 9px #0005;display:grid;place-content:center;gap:4px}
+.menu i{display:block;width:20px;height:3px;border-radius:2px;background:var(--cream)}
+.bub{position:absolute;z-index:1;background:#fff8e6;color:var(--ink);font:400 1.2rem/1.1 "Gochi Hand",cursive;border-radius:15px;padding:8px 13px;box-shadow:0 3px 7px #0005;max-width:46vw;animation:pop .25s cubic-bezier(.3,1.6,.6,1)}
+.bub.loud{font-size:1.5rem}
+.bub.l{border-bottom-left-radius:3px}.bub.r{border-bottom-right-radius:3px}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+
+/* Karten */
+#cards{isolation:isolate}
+.k{position:absolute;left:0;top:0;border-radius:7%/5%;box-shadow:-1px 2px 4px #0006;transition:transform .32s cubic-bezier(.25,.8,.35,1),width .25s,opacity .25s,filter .15s;will-change:transform;display:block}
+.k svg{display:block;width:100%;height:auto;border-radius:inherit;overflow:hidden}
+.k.mine{pointer-events:auto}
+.k.dim{filter:brightness(.6) saturate(.7)}
+.k.sel{box-shadow:0 0 0 3px var(--a),0 9px 14px #0008}
+.k.neu:after{content:"Skat";position:absolute;top:-9px;right:2px;background:var(--a);color:#2c1a05;font:400 1rem/1 "Gochi Hand",cursive;border-radius:8px;padding:3px 7px;transform:rotate(5deg)}
+.k.win{box-shadow:0 0 0 3px var(--a),0 4px 10px #0007}
+.slam{animation:slam .3s}
+@keyframes slam{40%{filter:brightness(1.15)}}
+
+/* Mitte */
+#mid{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center;pointer-events:none}
+#mid>*{pointer-events:auto}
+#mid.play{justify-content:space-between;pointer-events:none}
+#mid.play>*{pointer-events:none}
+.big{font:400 4.6rem/.95 "Rozha One",serif;color:#ffe3a0}
+.chips{display:flex;gap:6px;justify-content:center}
+.chip{border-radius:20px;background:#0003;padding:4px 12px;font-weight:600;font-size:1.05rem;white-space:nowrap}
+.chip.on{background:var(--a);color:#2c1a05}.chip.old{opacity:.65}
+.pap{background:#fbf0d6;color:var(--ink);border-radius:6px;box-shadow:0 6px 12px #0006}
+.help{padding:9px 14px 10px;width:min(100%,24rem);transform:rotate(-.7deg)}
+.help b{font:400 1.2rem/1.1 "Gochi Hand",cursive;color:var(--red)}
+.help div{display:grid;grid-template-columns:repeat(5,1fr);margin-top:5px;font-weight:600;font-size:.92rem}
+.help span i{display:block;font:400 1.35rem/1.1 "Rozha One",serif}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(100%,26rem)}
+.tile{border-radius:12px;background:#0004;padding:7px 4px;min-height:52px;font-weight:600;font-size:1rem;line-height:1.1}
+.tile b{display:block;font:400 1.4rem/1 "Rozha One",serif;margin-top:2px}.tile small{display:block;font-size:.8rem}
+.tile.on{background:var(--a);color:#2c1a05;box-shadow:0 4px 0 var(--as)}.tile.low:not(.on){opacity:.6}.tile:disabled{opacity:.35;cursor:default}
+.opts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.opt{border-radius:22px;border:2px solid #fff6;min-height:44px;padding:0 15px;font-weight:600}
+.opt.on{background:var(--a);border-color:var(--a);color:#2c1a05}
+.slot{border:2px dashed #fff6;border-radius:12px;background:#0002;display:grid;place-items:center;font:400 1.15rem/1.1 "Gochi Hand",cursive;color:#fffc}
+
+/* Knoepfe */
+#bar{position:absolute;display:grid;gap:11px}
+.btn{border-radius:13px;min-height:50px;padding:4px 10px;display:grid;place-items:center;font-weight:600;font-size:1rem;line-height:1.05;background:var(--b);box-shadow:0 5px 0 var(--bs),0 8px 12px #0005,inset 0 1px #fff3;text-align:center;color:var(--cream)}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--bs),inset 0 1px #fff3}
+.btn.m{background:var(--a);color:#2c1a05;font-weight:700;font-size:1.2rem;box-shadow:0 5px 0 var(--as),0 9px 16px #0006,inset 0 1px #fff8}
+.btn.m:active{box-shadow:0 2px 0 var(--as)}
+.btn:disabled{background:#0004;box-shadow:inset 0 2px 5px #0005;color:#fffc;cursor:default;transform:none}
+
+/* Start */
+#start{position:absolute;inset:0;overflow-y:auto;background:radial-gradient(ellipse at 50% 70%,var(--t),var(--t2));z-index:20}
+.room{position:relative;overflow:hidden}
+.sign{position:absolute;left:50%;top:0;transform:translateX(-50%);width:min(74%,340px)}
+.trio{position:absolute;left:0;right:0;display:grid;grid-template-columns:repeat(3,1fr);max-width:560px;margin:auto}
+.trio svg{width:100%;display:block;transition:transform .3s}
+.seat{display:block;text-align:center;border-radius:12px;padding:5px 4px 8px;background:#0003;width:100%}
+.seat.off{opacity:.72}
+.seats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;width:100%}
+.seat b{display:block;font-size:1.1rem}.seat span{display:block;font-size:.92rem}
+.lvl{display:block;margin:7px auto 0;border-radius:20px;background:#0003;min-height:44px;width:100%;font-weight:700;color:#ffd977;font-size:1.02rem}
+.st{padding:12px max(16px,var(--rgt)) calc(18px + var(--bot)) max(16px,var(--lft));display:grid;gap:13px;max-width:600px;margin:auto}
+.st .btn.m{min-height:62px;font-size:1.5rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.meter{height:8px;border-radius:6px;background:#0004;overflow:hidden}.meter i{display:block;height:100%;background:var(--a);transition:width .2s}
+.note{font-size:.95rem;text-align:center;color:#ffffffd9}
+
+/* Blaetter */
+#sheet{position:absolute;inset:0;background:#0b1a15b8;z-index:30;overflow-y:auto;display:grid;padding:calc(14px + var(--top)) calc(14px + var(--rgt)) calc(14px + var(--bot)) calc(14px + var(--lft))}
+.pane{margin:auto;width:min(100%,29rem);padding:20px 18px;display:grid;gap:14px;position:relative}
+.pane.dark{background:var(--t);border-radius:16px;box-shadow:0 10px 24px #0009}
+.pane.wide{width:min(100%,54rem)}
+.seg{display:flex;background:#e6d3a9;border-radius:10px;padding:3px}.seg button{flex:1;min-height:42px;border-radius:8px;font-weight:600;padding:2px 6px}.seg .on{background:#28604d;color:#fff}
+.lab{font-weight:600;margin-bottom:5px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;text-align:left;min-height:44px}.row small{display:block;color:#6b5038;font-size:.92rem;font-weight:500}.row span{font-weight:600;font-size:1.05rem}
+.tg{width:50px;height:28px;border-radius:20px;background:#b9a576;position:relative;flex:none}.tg:after{content:"";position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;top:3px;left:3px;box-shadow:0 1px 3px #0006;transition:left .15s}.on>.tg{background:#28604d}.on>.tg:after{left:25px}
+.board{background:#2b3432;border:8px solid #8a5533;border-radius:8px;box-shadow:0 8px 16px #0007,inset 0 0 40px #0006;padding:8px 14px;color:#f2f0e4}
+table{border-collapse:collapse;width:100%;font:400 1.3rem/1 "Gochi Hand",cursive;font-variant-numeric:tabular-nums}td,th{padding:7px 4px;text-align:right;font-weight:400}th{font-size:1.1rem;opacity:.9}td:first-child,th:first-child{text-align:left}tr+tr td{border-top:2px dotted #fff4}.sum td{color:#ffd25e}
+.res{display:grid;gap:14px}
+.calc{padding:12px 16px;display:flex;align-items:center;gap:14px;transform:rotate(-.6deg)}.calc>div{flex:1}.calc p{font-weight:600}.calc strong{font:400 3.2rem/1 "Rozha One",serif}
+.quote{display:flex;align-items:center;gap:8px}.quote svg.face{width:74px;height:74px;flex:none}.quote p{font:400 1.2rem/1.1 "Gochi Hand",cursive;color:#ffe9b0}
+.quotes{display:grid;gap:10px}.hands{display:grid;gap:12px}.face{overflow:visible}
+.mini{display:flex;padding-right:18px}.mini .c{width:42px;margin-right:-14px;flex:none;border-radius:4px;box-shadow:-1px 1px 3px #0006}.mini .c svg{display:block;width:100%}
+.mini.gap .c{margin-right:5px}
+.trk{display:flex;justify-content:center;gap:12px}.trk div{width:29%;max-width:110px;text-align:center;font-weight:600}.trk svg{width:100%;display:block;margin-bottom:5px;border-radius:7px}
+@media (orientation:landscape){
+  .res.wide{grid-template-columns:1fr 1fr;align-items:start}
+  .quotes{grid-template-columns:1fr 1fr;gap:8px}.quotes .face{width:52px;height:52px}.quotes p{font-size:1.05rem}
+  .hands{grid-template-columns:1fr 1fr}.pane:has(.res){padding:14px 16px}.res{gap:10px}.board{padding:4px 12px}
+}
+@media (orientation:landscape) and (max-height:560px){
+  #start{display:grid;grid-template-columns:46% 54%}
+  #start .room{height:100%!important}.st{align-content:center;margin:0;width:100%;max-width:none}
+}
+.calm *,.calm{animation:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}
+
+/* Spielanalyse, Statistik, Erfolge */
+.marks{display:grid}.marks>div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:2px dotted #c9b27f;font-weight:600}.marks em{font:400 1.15rem/1.15 "Gochi Hand",cursive;color:#6b5038;text-align:right}.marks .good{color:#1d7a4c}.marks .bad{color:#a33a2e}
+.revs{display:grid;gap:12px}
+.rev{padding:11px 14px}.rev p{font-weight:600;margin-top:7px}.row2{display:flex;justify-content:space-between;align-items:center}.row2 b{font:400 1.25rem/1 "Rozha One",serif}
+.grade{border-radius:20px;background:#e6d3a9;padding:3px 11px;font-weight:600}.grade.bad{background:#a33a2e;color:#fff}
+.cmp{display:flex;align-items:flex-end;gap:7px;margin-top:8px}.cmp>div{width:52px;flex:0 1 auto;text-align:center}.cmp svg{display:block;width:100%;border-radius:5px;box-shadow:0 1px 4px #0006}.cmp small{display:block;font-size:.85rem;font-weight:600;margin-top:4px}.cmp .lay{width:42px;opacity:.8}.cmp .top svg{box-shadow:0 0 0 3px #28604d}.cmp>i{flex:1}
+.figs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 10px}.figs div{font-weight:500;line-height:1.1}.figs b{display:block;font:400 1.6rem/1.1 "Rozha One",serif;color:#ffe3a0;white-space:nowrap}
+.bars{display:grid;gap:7px}.bars div{display:grid;grid-template-columns:3.6rem 1fr 4.6rem;gap:9px;align-items:center;font-weight:600}.bars i{height:12px;border-radius:7px;background:#0004;overflow:hidden}.bars u{display:block;height:100%;background:var(--a)}.bars span:last-child{text-align:right}
+.feats{display:grid;gap:9px}.feats>div{display:flex;gap:10px;opacity:.62;line-height:1.2}.feats .got{opacity:1}.feats i,.news i{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #fff6;display:grid;place-items:center;font-style:normal;font-weight:700}.feats .got i,.news i{background:var(--a);border-color:var(--a);color:#2c1a05}
+.news{display:flex;gap:10px;align-items:center;font-size:1.05rem;animation:pop .4s .3s backwards}
+
+/* Leben am Tisch */
+.thing,.drum{position:absolute;transform-origin:50% 100%}.thing svg,.drum svg{display:block;width:100%}
+.drum{opacity:0;transform:translateY(12px);transition:.3s}
+.warten .drum{opacity:1;transform:none}.warten .finger{animation:finger .72s ease-in-out infinite}
+@keyframes finger{0%,55%,100%{transform:none}25%{transform:translateY(-6px)}}
+.auge{transform-box:fill-box;transform-origin:50% 55%;animation:blink 5.3s infinite}.f-otto .auge{animation-duration:6.7s}.f-lena .auge{animation-duration:4.4s}
+@keyframes blink{0%,95%,100%{transform:none}97.5%{transform:scaleY(.1)}}
+.zwinker .auge:last-of-type{animation:wink .8s}@keyframes wink{25%,70%{transform:scaleY(.12)}}
+.warten .f-mia .brille{animation:brille 3s ease-in-out infinite}@keyframes brille{0%,70%,100%{transform:none}78%{transform:translateY(5px)}86%{transform:translateY(-3px)}}
+.ohr{transform-box:fill-box;transform-origin:50% 0}.warten .f-lena{animation:wipp 1.8s ease-in-out infinite}@keyframes wipp{50%{transform:rotate(3deg)}}
+.dampf{animation:dampf 2.8s ease-in-out infinite}@keyframes dampf{50%{transform:translateY(-3px);opacity:.35}}
+.stich .thing{animation:wackel .5s}@keyframes wackel{20%{transform:rotate(-11deg) translateY(-4px)}45%{transform:rotate(9deg)}70%{transform:rotate(-5deg)}}
+.stich .rim{animation:ruck .28s}@keyframes ruck{30%{transform:translateY(3px)}}
+.fox{position:absolute;z-index:40;pointer-events:none;bottom:12%;left:0;width:min(34vw,150px);animation:lauf 3.5s linear both}.fox>div{animation:huepf .44s ease-in-out infinite alternate}
+@keyframes lauf{from{transform:translateX(-110%)}to{transform:translateX(calc(100vw + 10%))}}
+@keyframes huepf{from{transform:rotate(-9deg)}to{transform:translateY(-34px) rotate(9deg)}}
+#sheet tr:nth-last-child(2) td{animation:kreide .7s .25s backwards}@keyframes kreide{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@media (orientation:landscape){.revs{grid-template-columns:1fr 1fr}}
+.two.three{grid-template-columns:repeat(3,1fr)}.three .btn{padding-inline:6px}
