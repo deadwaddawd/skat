@@ -22,5 +22,5 @@ for (const lv of ['schwer', 'leicht', 'zufall']) {
   out[lv] = niveau(n); console.log(lv, n.games, 'Spiele, Niveau', niveau(n), 'allein', niveau(n, 'solo'), 'Gegenspiel', niveau(n, 'def'), 'Gegner', n.bot, read(n).list.map(a => a.k + ' ' + (a.r * 100).toFixed(0) + '%').join(', '))
 }
 assert(out.schwer >= 85 && out.schwer > out.leicht && out.leicht > out.zufall); for (const r of ['solo', 'def']) for (let l = 15; l < 100; l++) assert(temp(l, r) >= temp(l + 1, r))
-{ const c = cleanNotes({ v: 1, games: 5, bot: { solo: 900 }, mood: -99 }); assert.deepEqual([c.bot, c.mood], [{ solo: 100, def: 62 }, -10]) }; assert.equal(st.games, st.solo + st.def); assert.deepEqual(countMatch(st, [50, 10, 20], ['schwer', 'schwer']), ['partie', 'schwer'])
+{ const c = cleanNotes({ v: 1, games: 5, bot: { solo: 900 }, mood: -99 }); assert.deepEqual([c.bot, c.mood], [{ solo: 100, def: 45 }, { solo: -20, def: -20 }]) }; assert.equal(st.games, st.solo + st.def); assert.deepEqual(countMatch(st, [50, 10, 20], ['schwer', 'schwer']), ['partie', 'schwer'])
 console.log('Notizbuch ok', Object.keys(st.got).join(' '))

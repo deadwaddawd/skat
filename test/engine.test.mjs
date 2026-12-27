@@ -49,4 +49,15 @@ export async function match(n, lim, pick, card) {
   return st
 }
 for (const l of ['leicht', 'mittel']) console.log(l, JSON.stringify(await match(4000, h => ruleLimit(h, l), ruleDeclare, v => ruleCard(v, l))))
+// Stammtischregeln
+{
+  const g = E.deal(0); g.declarer = 1; g.phase = 'pick'; g.bid.value = 18; E.takeSkat(g); E.declare(g, { k: 'C' }, g.hands[1].slice(0, 2)); g.bock = true
+  assert(!E.canContra(g, 0)); assert(!E.canContra(g, 2)) // 1 kommt heraus und spielt allein
+  E.play(g, 1, g.hands[1][0]); assert(E.canContra(g, 2)); E.contra(g, 2); assert(!E.canContra(g, 0)); E.re(g, true); assert.equal(E.factor(g), 8)
+  while (g.phase === 'play') E.play(g, g.turn, E.legal(g.hands[g.turn], g.trick, 'C')[0])
+  assert.equal(g.result.score, (g.result.won ? 1 : -2) * g.result.value * 8); assert.equal(E.startsBock(g), !g.result.won || g.result.eyes[0] === 60)
+  const s = (e, w) => E.ramschScores(e, w).scores
+  assert.deepEqual(s([50, 40, 30], [4, 3, 3]), [-50, 0, 0]); assert.deepEqual(s([60, 60, 0], [5, 5, 0]), [-120, -120, 0]); assert.deepEqual(s([120, 0, 0], [10, 0, 0]), [120, 0, 0])
+  for (let i = 0; i < 300; i++) { const r = E.deal(i % 3); E.ramsch(r); while (r.phase === 'play') E.play(r, r.turn, E.legal(r.hands[r.turn], r.trick, 'R')[0]); assert.equal(r.result.eyes3.reduce((a, b) => a + b), 120); assert(!E.startsBock(r)) }
+}
 console.log('Regeln ok')

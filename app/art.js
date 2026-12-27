@@ -67,7 +67,7 @@ const BACK=(()=>{let g='';for(let y=0;y<9;y++)for(let i=0;i<6;i++)g+=`<path d="M
 const LETTER = { A: 'A', T: '10', K: 'K', Q: 'D', J: 'B' }, SUIT = { C: 'c', S: 's', H: 'h', D: 'd' }
 export const label = c => LETTER[c[1]] || c[1]
 export const SYM = { C: '♣', S: '♠', H: '♥', D: '♦' }
-export const SUITNAME = { C: 'Kreuz', S: 'Pik', H: 'Herz', D: 'Karo', G: 'Grand', N: 'Null' }
+export const SUITNAME = { C: 'Kreuz', S: 'Pik', H: 'Herz', D: 'Karo', G: 'Grand', N: 'Null', R: 'Ramsch' }
 export const cardName = c => SUITNAME[c[0]] + ' ' + ({ A: 'Ass', T: 'Zehn', K: 'König', Q: 'Dame', J: 'Bube' }[c[1]] || c[1])
 export const suitIcon = (k, cls = '') => `<svg class="suit s${SUIT[k]} ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[SUIT[k]]}"/></svg>`
 // Karte als SVG; die Farben kommen aus CSS, damit das vierfarbige Blatt nur ein Schalter ist

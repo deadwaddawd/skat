@@ -1,9 +1,10 @@
 // Entscheidungen der Bots. „Schwer“ und „Automatisch“ fragen die SkatZero-Netze, die uebrigen Stufen nur die Regeln.
-import { BASE, DECK, PTS, matadors, shuffle, legal, viewFor, play } from './engine.js'
+import { BASE, DECK, PTS, matadors, shuffle, legal, gameValue, isTrump, beats, viewFor, play } from './engine.js'
 import { features } from './features.js'
 import { initKernel, Net } from './net.js'
 import { OUTCOMES } from './bidding-data.js'
-import { ruleLimit, ruleDeclare, ruleCard, maxims, explain, areaOf } from './rules-bot.js'
+import { ramschCard } from './ramsch.js'
+import { situation, memory, ruleLimit, ruleDeclare, ruleCard, maxims, explain, areaOf } from './rules-bot.js'
 
 const nets = {}, MODES = ['C', 'S', 'H', 'D', 'G', 'N', 'NO'], TABLE = [18, 20, 22, 23, 24, 27, 30, 33, 35, 36, 40, 44, 45, 46, 48, 50, 54, 55, 59, 60, 63, 66, 70, 72]
 export const ready = () => Object.keys(nets).length === 9
@@ -74,7 +75,11 @@ function bestDiscard(cards, mode, lead, top) {
   for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) { pairs.push([cards[i], cards[j]]); act.push([at[i], at[j]]) }
   const q = netFor(mode, 0).run(f.obs, f.hist, act); let b = 0
   for (let i = 1; i < q.length; i++) if (q[i] > q[b]) b = i
-  return { value: q[b], drop: pairs[b], of: drop => q[pairs.findIndex(p => p.every(c => drop.includes(c)))] }
+  const loose = temp => { // schwaechere Gegner druecken auch mal das Zweitbeste
+    const pool = pairs.map((p, i) => [p, q[b] - q[i]]).filter(x => x[1] <= 10 + temp), w = x => Math.exp(-x[1] / temp); let r = Math.random() * pool.reduce((n, x) => n + w(x), 0)
+    return (pool.find(x => (r -= w(x)) <= 0) || pool[0])[0]
+  }
+  return { value: q[b], drop: pairs[b], loose, of: drop => q[pairs.findIndex(p => p.every(c => drop.includes(c)))] }
 }
 // Wert des Handspiels, Skat unbekannt. lead: wer kommt heraus (0 ich, 2 mein rechter, 1 mein linker Nachbar)
 function handValue(cards, mode, lead, top) {
@@ -93,16 +98,17 @@ const pause = () => new Promise(r => setTimeout(r, 0))
 export async function outlook(hand, { lead = 0, top = [0, 0, 0], samples = 24, penalty = true, alive = () => true } = {}) {
   const rest = DECK.filter(c => !hand.includes(c)), sum = TABLE.map(() => 0), run = {}
   const pairs = rest.flatMap((a, i) => rest.slice(i + 1).map(b => [a, b])); shuffle(pairs)
+  const lead1 = TABLE.map(() => ({})) // welches Spiel traegt bei welchem Gebot?
   const fee = m => TABLE.map(b => penalty ? (b > 18 ? PENALTY[kind(m)] : 0) + (m === 'G' && b > 24 ? 20 : 0) : 0)
   for (let n = 0; n < samples; n++) {
-    const cards = [...pairs[n], ...hand], best = TABLE.map(() => -330)
+    const cards = [...pairs[n], ...hand], best = TABLE.map(() => -330), whose = TABLE.map(() => null)
     for (const m of MODES) {
       const r = run[m] ??= { n: 0, s: 0 }, mean = r.s / (r.n || 1)
       if ((r.n >= 3 && mean < -100) || (r.n >= 6 && mean < -75)) continue // aussichtslos
       const { value } = bestDiscard(cards, m, lead, top); r.n++; r.s += value
-      const w = worth(value, cards, m, TABLE), p = fee(m); w.forEach((x, i) => { if (x - p[i] > best[i]) best[i] = x - p[i] })
+      const w = worth(value, cards, m, TABLE), p = fee(m); w.forEach((x, i) => { if (x - p[i] > best[i]) { best[i] = x - p[i]; whose[i] = m[0] } })
     }
-    best.forEach((x, i) => sum[i] += x)
+    best.forEach((x, i) => { sum[i] += x; if (whose[i]) lead1[i][whose[i]] = (lead1[i][whose[i]] || 0) + 1 })
     if (n % 2) { await pause(); if (!alive()) return null }
   }
   const pick = sum.map(x => x / samples), hands = {}
@@ -112,46 +118,108 @@ export async function outlook(hand, { lead = 0, top = [0, 0, 0], samples = 24, p
     const few = pairs.slice(0, 60); for (const s of few) worth(v, [...s, ...hand], m + 'H', TABLE).forEach((x, i) => acc[i] += (x - p[i]) / few.length)
     hands[m] = { value: v, by: acc }
   }
-  return { pick, hands, modes: Object.fromEntries(MODES.map(m => [m, run[m].n ? run[m].s / run[m].n : null])) }
+  const game = lead1.map(o => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] || null)
+  return { pick, hands, game, modes: Object.fromEntries(MODES.map(m => [m, run[m].n ? run[m].s / run[m].n : null])) }
 }
 const at = bid => { const i = TABLE.findIndex(b => b >= Math.max(18, bid)); return i < 0 ? TABLE.length - 1 : i }
 // Hoechstes Gebot. mut: Lena > 0, Otto < 0
 export async function limit(hand, { lead, level, mut = 0, skill = 1, alive }) {
-  if (level === 'leicht' || level === 'mittel' || !ready()) return ruleLimit(hand, level === 'leicht' ? level : 'mittel', mut / 12)
+  if (level === 'leicht' || level === 'mittel' || !ready()) return ruleLimit(hand, level === 'leicht' ? level : 'mittel', mut / 24)
+  if (level === 'schwer') mut *= .4
   const o = await outlook(hand, { lead, samples: skill < .5 ? 12 : 24, alive }); if (!o) return 0
   const thr = -5 - mut + (Math.random() - .5) * 24 * (1 - skill); let best = 0
   TABLE.forEach((b, i) => { const v = Math.max(o.pick[i], ...Object.values(o.hands).map(h => h.by[i])); if (v > thr + 10 || (v > thr && b < 27)) best = b })
   return best
 }
+// Reizhilfe: wie weit traegt das Blatt mit Skat, wie weit nur aus der Hand, und mit welchem Spiel
+export async function advice(hand, { lead, alive }) {
+  if (!ready()) { const l = ruleLimit(hand, 'mittel', 0); return { skat: l ? { bis: l, k: null } : null, hand: null } }
+  const o = await outlook(hand, { lead, samples: 24, alive }); if (!o) return null
+  const good = (v, b) => v > 5 || (v > -5 && b < 27); let skat = null, aus = null
+  TABLE.forEach((b, i) => {
+    if (good(o.pick[i], b)) skat = { bis: b, k: o.game[i] }
+    const h = Object.entries(o.hands).sort((x, y) => y[1].by[i] - x[1].by[i])[0]
+    if (h && good(h[1].by[i], b)) aus = { bis: b, k: h[0][0], ouvert: h[0] === 'NO' }
+  })
+  return { skat, hand: aus && aus.bis > (skat?.bis || 0) ? aus : null }
+}
+// Reizberatung nach dem Spiel: Gewinnchance je Spiel, vor dem Skat (ueber moegliche Skats gemittelt) und mit dem echten Skat
+function chance(value, mode) {
+  if (mode === 'N' || mode === 'NO') { const [lose, win] = mode === 'N' ? [-136, 73] : [-182, 96]; return Math.max(0, Math.min(1, (value - lose) / (win - lose))) }
+  const o = OUTCOMES[mode === 'G' ? 'G' : 'D']; return [3, 4, 5].reduce((n, i) => n + interp(value, o.values, o.dists.map(d => d[i])), 0)
+}
+export async function coach(hand, found, { lead = 0 } = {}) {
+  const rest = DECK.filter(c => !hand.includes(c)), pairs = shuffle(rest.flatMap((a, i) => rest.slice(i + 1).map(b => [a, b]))).slice(0, 24), top = [0, 0, 0], full = [...hand, ...found]
+  const rows = [], after = []
+  for (const m of MODES) {
+    const k = m[0], ouvert = m === 'NO', sum = TABLE.map(() => 0); let win = 0
+    for (const p of pairs) { const cards = [...p, ...hand], v = bestDiscard(cards, m, lead, top).value; win += chance(v, m); worth(v, cards, m, TABLE).forEach((x, i) => { sum[i] += x }) }
+    let bis = null; TABLE.forEach((b, i) => { if (sum[i] / pairs.length > 0) bis = b })
+    rows.push({ k, ouvert, win: win / pairs.length, bis, worth: sum[0] / pairs.length })
+    const d = bestDiscard(full, m, lead, top); after.push({ k, ouvert, win: chance(d.value, m), drop: d.drop, bis: gameValue(full, k, false, ouvert), worth: worth(d.value, full, m, [18])[0] })
+    await pause()
+  }
+  const by = (a, b) => b.worth - a.worth; return { before: rows.sort(by), after: after.sort(by)[0] }
+}
 // Skat aufnehmen oder Hand spielen?
-export async function chooseHand(hand, { lead, level, bid, top, alive }) {
+export async function chooseHand(hand, { lead, level, bid, top, mut = 0, alive, force }) {
   if (level === 'leicht' || level === 'mittel' || !ready()) return null
   const o = await outlook(hand, { lead, top, samples: 24, penalty: false, alive }); if (!o) return null
   const i = at(bid), b = Object.entries(o.hands).sort((x, y) => y[1].by[i] - x[1].by[i])[0]
-  return b && b[1].by[i] > o.pick[i] + 3 ? { k: b[0][0], ouvert: b[0] === 'NO' } : null
+  if (force) return b ? { k: b[0][0], ouvert: b[0] === 'NO' } : { k: 'G', ouvert: false }
+  return b && b[1].by[i] > o.pick[i] + 10 - mut * .2 && b[1].by[i] > 5 ? { k: b[0][0], ouvert: b[0] === 'NO' } : null
 }
-export async function chooseGame(cards, { lead, level, bid, top }) {
+export async function chooseGame(cards, { lead, level, bid, top, temp = 0 }) {
   if (level === 'leicht' || level === 'mittel' || !ready()) return ruleDeclare(cards, bid)
   let best = null
   for (const m of MODES) {
     if (m[0] === 'N' && bid > (m === 'N' ? 23 : 46)) continue
     const d = bestDiscard(cards, m, lead, top), w = worth(d.value, cards, m, [bid])[0]
-    if (!best || w > best.w) best = { w, k: m[0], ouvert: m === 'NO', drop: d.drop }
+    if (!best || w > best.w) best = { w, k: m[0], ouvert: m === 'NO', drop: level === 'auto' && temp > 6 ? d.loose(Math.min(28, temp * .35)) : d.drop }
     await pause()
   }
   return best
 }
 
+// ---------- Kontra und Re ----------
+// Schwellen aus test/kontra.mjs: ab hier gewinnt der Alleinspieler hoechstens jedes zweite Mal, beim Re mindestens neun von zehn
+export function wantContra(v, { level, mut = 0 }) {
+  if (level === 'leicht') return false
+  if (level === 'mittel' || !ready()) return v.contract.k !== 'N' && v.hand.filter(c => isTrump(c, v.contract.k)).length >= (v.contract.k === 'G' ? 2 : 4) && v.hand.filter(c => c[1] === 'A').length >= 2
+  return cardValues(v)[0].q > (v.contract.k === 'N' ? 18 : 11) - mut * .15
+}
+export function wantRe(v, { level, mut = 0 }) {
+  if (level === 'leicht') return false
+  if (level === 'mittel' || !ready()) return v.hand.filter(c => isTrump(c, v.contract.k)).length >= 7
+  return cardValues(v)[0].q > 65 - mut * .5
+}
+
 // ---------- Karte ----------
 // Die Merksaetze gehen vor, solange sie nach Ansicht der Skat-KI nicht klar schaden (Netz-Punkte, im Gegenspiel geviertelt)
+const limitAt = temp => 24 + Math.min(16, temp * .3) // so viel darf ein einzelner Zug hoechstens kosten
 const TRUST = { schmieren: 5, 'nichts verschenken': 5, 'Stich holen': 3, 'Ass ausspielen': 2, nachspielen: 2 }
-export function chooseCard(v, { level, temp = 0, maxim = true }) {
+// Dumm und fuer jeden am Tisch zu sehen: beim Null ohne Not den Stich nehmen
+function fatal(v, m) {
+  const s = situation(v); if (v.contract.k !== 'N' || !s.solo || !s.pos || !s.ok.some(c => !beats(c, s.top, 'N', s.lead))) return []
+  return s.ok.filter(c => beats(c, s.top, 'N', s.lead) && (s.pos === 2 || m.master(c)))
+}
+// Oder Zehn und Ass in einen verlorenen Stich werfen, obwohl eine billige Karte da ist
+function gift(v) {
+  const s = situation(v); if (v.contract.k === 'N' || !s.pos || s.cur === s.mate || !s.ok.some(c => PTS[c[1]] <= 4)) return []
+  return s.ok.filter(c => PTS[c[1]] >= 10 && !beats(c, s.top, s.k, s.lead))
+}
+// Eigenheiten am Tisch, nur bei etwa gleich guten Karten: Otto zieht gern Trumpf, Lena spielt gern hoch aus, Mia geht sparsam mit Augen um
+const HABIT = { otto: (c, k) => isTrump(c, k) ? 4 : 0, lena: (c, k) => !isTrump(c, k) && 'AT'.includes(c[1]) ? 4 : 0, mia: c => PTS[c[1]] < 4 ? 2 : 0 }
+export function chooseCard(v, { level, temp = 0, maxim = true, skill = 1, id }) {
+  if (v.contract.k === 'R') return { card: ramschCard(v, level === 'leicht' ? 4 : level === 'mittel' ? 14 : Math.round(6 + 44 * skill)) }
   if (level === 'leicht' || level === 'mittel' || !ready()) return { card: ruleCard(v, level === 'leicht' ? level : 'mittel') }
-  let q = cardValues(v); const mx = maxim ? maxims(v) : null; let why = null
+  let q = cardValues(v); const bad = fatal(v, memory(v)); if (bad.length) q = q.filter(x => !bad.includes(x.card))
+  const mx = maxim ? maxims(v) : null; let why = null
   if (mx) { const fit = q.filter(x => mx.cards.includes(x.card)); if (fit.length && q[0].q - fit[0].q <= TRUST[mx.name]) { q = fit; why = mx.name } }
-  // Automatisch: je niedriger das Niveau, desto oefter eine schwaechere Karte. Nie beim Schmieren, nie ein grober Schnitzer
+  // Automatisch: je niedriger das Niveau, desto oefter eine schwaechere Karte. Nie beim Schmieren, nie ein Zug, der wie ein Defekt aussieht
   if (level === 'auto' && temp > 0 && q[1] && why !== 'schmieren' && why !== 'nichts verschenken') {
-    const unit = v.me === v.declarer || v.contract.k === 'N' ? 1 : 4, pool = q.map(x => ({ card: x.card, loss: (q[0].q - x.q) * unit })).filter(x => x.loss <= 10 + temp * 3)
+    const unit = v.me === v.declarer || v.contract.k === 'N' ? 1 : 4, dear = gift(v), habit = !v.trick.length && HABIT[id] || (() => 0)
+    const pool = q.map(x => ({ card: x.card, loss: (q[0].q - x.q) * unit })).filter(x => x.loss <= Math.min(limitAt(temp), 10 + temp * 3) && !(x.loss > 3 && dear.includes(x.card))).map(x => ({ card: x.card, loss: Math.max(0, x.loss - habit(x.card, v.contract.k)) }))
     let r = Math.random() * pool.reduce((n, x) => n + Math.exp(-x.loss / temp), 0)
     for (const x of pool) if ((r -= Math.exp(-x.loss / temp)) <= 0) return { card: x.card, why }
   }

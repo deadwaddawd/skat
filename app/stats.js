@@ -29,11 +29,12 @@ const earn = (s, list) => list.filter(id => !s.got[id] && (s.got[id] = 1))
 export function countGame(s, g) {
   const r = g.result, c = g.contract, me = g.declarer === 0, new_ = []
   s.games++
+  if (r.k === 'R') return s.games >= 100 ? earn(s, ['hundert']) : []
   if (me) {
     const k = s.kinds[r.k] ??= [0, 0]; s.solo++; k[0]++
     if (r.won) {
       s.soloWon++; k[1]++; s.streak++; s.bestStreak = Math.max(s.bestStreak, s.streak); new_.push('solo')
-      if (r.score > (s.best?.value || 0)) s.best = { value: r.score, name: NAME[r.k] + (c.hand ? ' Hand' : '') + (c.ouvert ? ' Ouvert' : '') }
+      if (r.value > (s.best?.value || 0)) s.best = { value: r.value, name: NAME[r.k] + (c.hand ? ' Hand' : '') + (c.ouvert ? ' Ouvert' : '') }
       if (r.k === 'G') new_.push('grand'); if (r.k === 'N') new_.push('null'); if (c.hand) new_.push('hand'); if (c.ouvert) new_.push('ouvert')
       if (r.schneider) new_.push('schneider'); if (r.schwarz) new_.push('schwarz'); if (s.streak >= 3) new_.push('serie')
     } else s.streak = 0

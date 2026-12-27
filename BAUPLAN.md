@@ -12,6 +12,8 @@ Skat gegen zwei Bots im Browser. Kein Server, kein Claude, kein Bauschritt: `app
 | `app/notes.js` | verstecktes Notizbuch: Niveau 0 bis 100, Schwächen, Stärke von „Automatisch“ |
 | `app/stats.js` | Statistik und Erfolge |
 | `app/sw.js`, `app/manifest.webmanifest`, `app/icons/` | offline spielen, Symbol auf dem Startbildschirm |
+| `app/ramsch.js` | Bot für Ramsch |
+| `app/talk.js`, `app/words.js`, `app/sound.js` | Sprüche je Design, Begriffe, Töne und Vibration |
 | `app/worker.js` | lässt `ai.js` im Hintergrund laufen |
 | `app/art.js` | Figuren, Karten, Wirtshaus |
 | `app/looks.js`, `app/looks/` | umschaltbare Designs: Figuren, Karten, Räume und Bedienteile; `basis.js` und `teile.js` sind das gemeinsame Werkzeug |
@@ -35,4 +37,16 @@ Kein Knopf führt hin. Zum Nachsehen fünfmal schnell auf die Figuren der Starts
 
 Nach jedem Spiel spielt `analyse` die Partie nach und bewertet jede Karte des Menschen nur mit dessen damaligem Wissen. Aus den verschenkten Netz-Punkten je Karte wird das Niveau: 100 verschenkt nichts, 0 legt blind. Die Bots sind auf derselben Skala geeicht (`TEMP` in `notes.js`, gemessen mit `calibrate.mjs`): `temp` bestimmt, wie locker sie zwischen den Karten wählen.
 
-Zielstärke der Gegner = Niveau (halb gesamt, halb die eigene Rolle) + 2 + Schwung (−10 bis +10). Der Schwung sinkt nach Niederlagen und steigt nach Siegen. Höchstens 6 Punkte Änderung je Spiel, nie mitten im Spiel. Im Gegenspiel spielt der Partner 12 Punkte stärker als der Alleinspieler. Schwächen und Reizverhalten werden notiert, steuern aber nichts direkt.
+Zielstärke der Gegner = Niveau (halb gesamt, halb die eigene Rolle) + 2 + Schwung (−20 bis +20, je Rolle). Der Schwung ruht bei drei von vier gewonnenen Alleinspielen und einem von drei gewonnenen Gegenspielen. Start bei 55/45, in den ersten zehn Spielen bis 14 runter oder 10 rauf, danach höchstens 6 je Spiel, nie mitten im Spiel. Unter etwa 35 werden die Gegner nicht mehr über einzelne Karten schwächer, sondern reizen mutiger und drücken schlechter. Der Partner im Gegenspiel ist immer stärker als der Alleinspieler. `chooseCard` sortiert Züge aus, die wie ein Defekt aussehen (`fatal`, `gift`, `limitAt`). Schwächen und Reizverhalten werden notiert, steuern aber nichts direkt. Messen: `test/adapt.mjs`, `test/gegenspiel.mjs`.
+
+## Stammtischregeln
+
+Kontra und Re, Bock und Ramsch stehen in `engine.js`, einschaltbar in den Hausregeln, je Partie fest in `match.rules`. Bock (drei Spiele doppelt) nach 60 zu 60, gewonnenem Grand Hand oder verlorenem Spiel mit Kontra. Ramsch hat kein Netz, `ramsch.js` denkt mögliche Verteilungen durch. Schwellen für Kontra und Re: `test/kontra.mjs`. Im Handy: `test/regeln.mjs`.
+
+## Letzte Spiele und Reizberatung
+
+Bis zu 100 Spiele unter `stammtisch.log`. `ui.past` ist ein geöffnetes altes Spiel, die Blätter lesen über `V()`. `coach` in `ai.js` rechnet die Gewinnchancen je Spiel.
+
+## Testmodus
+
+„Über das Spiel“, dreimal auf eine freie Fläche tippen, Code GIG. Tipps und Autopilot auf wählbarem Niveau, Gegner auf Wunsch fest. Solche Spiele zählen nur mit, wenn „Spiele zählen mit“ an ist. Der Code steht im Quelltext und ist kein Schutz. Test: `test/dev.mjs`.

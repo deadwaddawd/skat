@@ -20,7 +20,7 @@ export function deal(dealer, rnd) {
   }
 }
 export const isTrump = (c, k) => k !== 'N' && (c[1] === 'J' || c[0] === k)
-export const trumps = k => k === 'N' ? [] : ['CJ', 'SJ', 'HJ', 'DJ', ...(k === 'G' ? [] : RANKS.map(r => k + r))]
+export const trumps = k => k === 'N' ? [] : ['CJ', 'SJ', 'HJ', 'DJ', ...('GR'.includes(k) ? [] : RANKS.map(r => k + r))]
 
 // ---------- Reizen ----------
 export const bidder = g => g.phase !== 'bid' ? null : g.bid.turn === 'say' ? g.bid.say : g.bid.hear
@@ -58,6 +58,26 @@ export function declare(g, contract, drop) {
 }
 export const canNull = (g, ouvert, hand = g.phase === 'declare') => nullValue({ hand, ouvert }) >= g.bid.value
 
+// ---------- Stammtischregeln ----------
+// Ramsch: niemand spielt allein, der Skat geht an den letzten Stich
+export function ramsch(g) {
+  g.declarer = null; g.contract = { k: 'R', hand: true, ouvert: false, schneider: false, schwarz: false }
+  g.eyes = [0, 0, 0]; g.won = [0, 0, 0]; g.phase = 'play'; g.turn = g.lead = g.fore
+}
+// Die meisten Augen verlieren. Ohne Stich eines Mitspielers (Jungfrau) doppelt, alle zehn Stiche (Durchmarsch) gewinnen 120
+export function ramschScores(eyes, won) {
+  const all = won.indexOf(10); if (all >= 0) return { scores: [0, 1, 2].map(p => p === all ? 120 : 0), march: true, virgin: false }
+  const top = Math.max(...eyes), virgin = won.includes(0)
+  return { scores: eyes.map(e => e === top ? -top * (virgin ? 2 : 1) : 0), march: false, virgin }
+}
+// Kontra sagt ein Gegenspieler, bevor er seine erste Karte legt. Darauf darf der Alleinspieler Re sagen
+export const canContra = (g, p) => g.phase === 'play' && g.declarer !== null && p !== g.declarer && g.turn === p && !g.contra && !g.trace.some(t => t[0] === p)
+export function contra(g, p) { if (!canContra(g, p)) throw Error('Kontra nicht erlaubt'); g.contra = 1; g.contraBy = p; g.reAsk = true }
+export function re(g, yes) { if (!g.reAsk) return; g.reAsk = false; if (yes) g.contra = 2 }
+export const factor = g => 2 ** (g.contra || 0) * (g.bock ? 2 : 1)
+// Loest dieses Spiel eine Bockrunde aus?
+export const startsBock = g => { const r = g.result, c = g.contract; return c.k !== 'R' && ((!r.over && r.eyes?.[0] === 60) || (c.k === 'G' && c.hand && r.won) || (g.contra > 0 && !r.won)) }
+
 // Mit oder ohne wie vielen Spitzen
 export function matadors(cards, k) {
   const t = trumps(k), has = cards.includes(t[0]); let n = 0
@@ -83,6 +103,7 @@ export function play(g, p, c) {
   g.hands[p] = g.hands[p].filter(x => x !== c); g.trick.push([p, c]); g.trace.push([p, c])
   if (g.trick.length < 3) { g.turn = (p + 1) % 3; return null }
   const w = winner(g.trick, g.contract.k), side = w === g.declarer ? 0 : 1
+  if (g.contract.k === 'R') { g.eyes[w] += points(g.trick.map(t => t[1])); g.won[w]++ }
   g.pts[side] += points(g.trick.map(t => t[1])); g.tricks[side]++
   g.last = { cards: g.trick, win: w }; g.trick = []; g.turn = g.lead = w
   if (!g.hands[w].length || (g.contract.k === 'N' && side === 0)) finish(g)
@@ -92,6 +113,11 @@ export function play(g, p, c) {
 // ---------- Abrechnung ----------
 export function finish(g) {
   const c = g.contract, bid = g.bid.value
+  if (c.k === 'R') {
+    g.eyes[g.last.win] += points(g.skat); const s = ramschScores(g.eyes, g.won)
+    g.result = { k: 'R', bid: 0, parts: [], over: false, won: false, eyes3: g.eyes, march: s.march, virgin: s.virgin, scores: s.scores.map(x => x * factor(g)), factor: factor(g) }
+    g.phase = 'done'; g.turn = null; return
+  }
   const r = { bid, k: c.k, parts: [], over: false }
   if (c.k === 'N') { r.won = g.tricks[0] === 0; r.value = nullValue(c); r.parts.push(['Null' + (c.hand ? ' Hand' : '') + (c.ouvert ? ' Ouvert' : ''), r.value]) }
   else {
@@ -109,11 +135,12 @@ export function finish(g) {
     r.won = c.schwarz ? g.tricks[1] === 0 : c.schneider ? eyes >= 90 : eyes >= 61
   }
   if (r.value < bid) { r.over = true; r.won = false; const b = r.base || 1; r.value = Math.ceil(bid / b) * b }
-  r.score = r.won ? r.value : -2 * r.value
+  r.mult = factor(g); r.score = (r.won ? r.value : -2 * r.value) * r.mult
   g.result = r; g.phase = 'done'; g.turn = null
 }
 // Punkte fuer die Liste: einfach oder nach Seeger-Fabian (drei am Tisch: je 40 fuers gewonnene Gegenspiel)
 export function listPoints(r, declarer, seeger) {
+  if (r.k === 'R') return r.scores.slice()
   const s = [0, 0, 0]; s[declarer] = r.score
   if (seeger) { s[declarer] += r.won ? 50 : -50; if (!r.won) for (let p = 0; p < 3; p++) if (p !== declarer) s[p] += 40 }
   return s

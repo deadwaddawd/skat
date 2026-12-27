@@ -4,7 +4,7 @@ import * as gartenlaube from './looks/gartenlaube.js'
 import * as waldlichtung from './looks/waldlichtung.js'
 import { teile } from './looks/teile.js'
 import { useLook } from './art.js'
-import { FIG } from './talk.js'
+import { FIG, setTone } from './talk.js'
 const PACKS = { nachtzug, gartenlaube, waldlichtung }
 export const LOOKS = [['wirtshaus', 'Wirtshaus', 'Mia, Otto und Lena'], ...Object.entries(PACKS).map(([k, p]) => [k, p.name, ['mia', 'otto', 'lena'].map(f => p.leute[f][0]).join(', ').replace(/, ([^,]*)$/, ' und $1')])]
 const NAMES = { mia: 'Mia', otto: 'Otto', lena: 'Lena' }, EXTRA = {
@@ -21,7 +21,7 @@ export function setLook(k) {
   now = k; const P = PACKS[k], app = document.getElementById('app'); let el = document.getElementById('look')
   for (const f in FIG) FIG[f].name = P ? P.leute[f][0] : NAMES[f]
   if (!el) { el = document.createElement('style'); el.id = 'look'; document.head.append(el) }
-  app.dataset.look = k
+  app.dataset.look = k; setTone(k)
   if (!P) { useLook(null); el.textContent = ''; document.querySelector('meta[name=theme-color]').content = '#1a4437'; return true }
   const F = P.farben, X = EXTRA[k], T = parts[k] ??= teile(k, P), frame = (t, slice, w) => `border:0;background:none;box-shadow:none;border-image:${uri(T[t])} ${slice} fill/${w} stretch`
   useLook(P, T, X.hand)

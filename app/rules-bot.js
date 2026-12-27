@@ -174,9 +174,9 @@ export function explain(v, best, card) {
   }
   if (!s.pos) {
     if (T(best) && !T(card)) return solo ? 'Erst Trumpf ziehen, dann sind deine Asse und Zehnen sicherer.' : 'Trumpf nimmt dem Alleinspieler Stiche weg.'
-    if (!T(best) && T(card)) return m.master(best) ? 'Diese Karte ist in ihrer Farbe die höchste, den Trumpf kannst du sparen.' : 'Den Trumpf brauchst du später noch.'
-    if (T(best)) return m.master(best) ? 'Dieser Trumpf ist sicher der höchste.' : 'Ein anderer Trumpf hätte mehr herausgeholt.'
-    return m.master(best) ? 'Diese Karte ist in ihrer Farbe gerade die höchste.' : eyes(best) < eyes(card) ? 'Mit einer kleinen Karte riskierst du weniger Augen.' : best[0] !== card[0] ? 'Diese Farbe war hier günstiger zum Ausspielen.' : 'Aus dieser Farbe war die andere Karte günstiger.'
+    if (!T(best) && T(card)) return m.master(best) ? 'In dieser Farbe kann keiner der anderen höher legen, den Trumpf kannst du sparen.' : 'Den Trumpf brauchst du später noch.'
+    if (T(best)) return m.master(best) ? 'Diesen Trumpf kann keiner der anderen überbieten.' : 'Ein anderer Trumpf hätte mehr herausgeholt.'
+    return m.master(best) ? 'In dieser Farbe kann keiner der anderen höher legen.' : eyes(best) < eyes(card) ? 'Mit einer kleinen Karte riskierst du weniger Augen.' : best[0] !== card[0] ? 'Diese Farbe war hier günstiger zum Ausspielen.' : 'Aus dieser Farbe war die andere Karte günstiger.'
   }
   if (win(best) && !win(card)) return `Den Stich mit ${pot} Augen konntest du übernehmen.`
   if (!win(best) && win(card)) return T(card) && !T(s.lead) ? 'Hier musstest du nicht stechen, der Trumpf ist später mehr wert.' : 'Diesen Stich konntest du laufen lassen.'
