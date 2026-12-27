@@ -4,6 +4,8 @@ import { who, beer, cup, fingers, cardFace, cardName, label, SYM, SUITNAME, suit
 import { FIG, line, bidWord } from './talk.js'
 import { WORDS } from './words.js'
 import * as sound from './sound.js'
+import { run as lauf, startRun, stopRun } from './testlauf.js'
+import { decode, summary } from './sim.js'
 import { LOOKS, setLook, pack } from './looks.js'
 import { freshStats, cleanStats, FEATS, countGame, countMatch } from './stats.js'
 import { freshNotes, cleanNotes, takeNotes, noteBid, niveau, opponent, partner, read } from './notes.js'
@@ -14,7 +16,7 @@ const LEVELS = ['auto', 'leicht', 'mittel', 'schwer'], LNAME = { auto: 'Automati
 const fresh = () => ({
   v: 1, opp: ['lena', 'otto'], level: { mia: 'auto', otto: 'auto', lena: 'auto' }, match: null, stats: freshStats(), notes: freshNotes(),
   set: { len: 12, seeger: false, four: false, help: true, eyes: false, calm: false, one: false, look: 'wirtshaus', contra: false, bock: false, ramsch: 0, sound: true, buzz: true },
-  dev: { on: false, level: 80, tip: true, auto: false, speed: 1, count: false, fix: false, opp: 60 }
+  dev: { on: false, level: 80, tip: true, auto: false, speed: 1, mins: 1, code: '', count: false, fix: false, opp: 60 }
 })
 let S = fresh()
 const ui = { view: 'start', sel: [], kind: null, ann: {}, sheet: null, say: {}, mood: {}, hold: null, helpFor: null, help: null, busy: null }
@@ -30,6 +32,8 @@ function restore(raw) {
   if (s.match && !(s.match.g?.hands?.length === 3 && s.match.seats?.length === 3)) s.match = null
   if (!LOOKS.some(l => l[0] === s.set.look)) s.set.look = 'wirtshaus'
   for (const k of ['level', 'opp']) if (!(s.dev[k] >= 0 && s.dev[k] <= 100)) s.dev[k] = d.dev[k]
+  if (![1, 3].includes(s.dev.mins)) s.dev.mins = 1
+  if (typeof s.dev.code !== 'string') s.dev.code = ''
   if (![1, 3, 10, 0].includes(s.dev.speed)) s.dev.speed = 1
   s.stats = cleanStats(s.stats); s.notes = cleanNotes(s.notes); delete s.skill; S = s
 }
@@ -294,6 +298,21 @@ function dev() {
     : t.do === 'declare' ? drop.length ? drop.map(c => nodes.get(c)) : [ui.kind !== t.k ? $(`[data-kind=${t.k}]`) : t.ouvert && !ui.ann.ouvert ? $('[data-opt=ouvert]') : $('#bar [data-do=declare]')] : [$(`${t.do.endsWith('re') ? '#sheet' : '#bar'} [data-do=${t.do}]`)]
   mark.forEach(e => e && e.classList.add('rat'))
 }
+// Testlauf: viele Spiele gleichzeitig ohne Anzeige
+async function testRun() {
+  const d = S.dev, bot = S.notes.bot; ui.runFail = null; ui.copied = ''; awake()
+  try {
+    const code = await startRun({ lv: d.level, bs: d.fix ? d.opp : Math.round(bot.solo), bd: d.fix ? d.opp : Math.round(bot.def), fix: +d.fix, seats: [null, ...S.opp] }, d.mins * 60, () => { if (ui.sheet === 'lauf') draw() })
+    if (code) { d.code = code; save() }
+  } catch (e) { console.error(e); ui.runFail = 'Der Testlauf hat nicht geklappt. Schließ andere Apps und versuch es noch mal.' }
+  if (ui.sheet === 'lauf') draw()
+}
+let seenRun = {}
+const lastRun = () => { const c = S.dev.code; if (!c) return null; if (seenRun.c !== c) { try { const x = decode(c); seenRun = { c, o: x.o, s: summary(x.games) } } catch (e) { seenRun = { c } } } return seenRun.s ? seenRun : null }
+async function copyRun() {
+  try { await navigator.clipboard.writeText(S.dev.code); ui.copied = 'Kopiert. Jetzt im Chat einfügen.' } catch (e) { const t = $('#zahlen'); t?.focus(); t?.select(); ui.copied = 'Bitte die markierten Zahlen von Hand kopieren.' }
+  const m = $('#kopiert'); if (m) m.textContent = ui.copied
+}
 async function help() {
   const g = G(); if (!S.set.help || ui.helpFor === g || (rush() && S.dev.auto)) return
   ui.helpFor = g; ui.help = null
@@ -490,7 +509,17 @@ const SHEETS = {
   dev() {
     const d = S.dev, tg = (l, n, key) => `<button class="row ${d[key] ? 'on' : ''}" data-dev="${key}" aria-pressed="${d[key]}"><span>${l}<small>${n}</small></span><i class="tg"></i></button>`
     const range = (key, l) => `<label class="regler"><span>${l}: <b>${d[key]}</b></span><input type="range" min="0" max="100" value="${d[key]}" data-range="${key}"></label>`
-    return `<div class="pane pap"><h2>Testmodus</h2>${range('level', 'Niveau der Tipps und des Autopiloten')}${tg('Tipps zeigen', 'Markiert im Spiel, was du drücken sollst', 'tip')}${tg('Autopilot', 'Spielt für dich, auch das nächste Spiel', 'auto')}<div><div class="lab">Tempo</div><div class="seg">${[[1, 'Normal'], [3, '3-fach'], [10, '10-fach'], [0, 'Sofort']].map(([v, t]) => `<button class="${d.speed === v ? 'on' : ''}" data-speed="${v}">${t}</button>`).join('')}</div></div>${tg('Gegner fest einstellen', 'Sonst passen sie sich an wie immer', 'fix')}${d.fix ? range('opp', 'Stärke der Gegner') : ''}${tg('Spiele zählen mit', 'Für Statistik, Liste und Einschätzung', 'count')}<div class="two">${btn('devoff', 'Ausschalten')}${btn('close', 'Fertig', 'm')}</div></div>`
+    return `<div class="pane pap"><h2>Testmodus</h2>${range('level', 'Niveau der Tipps und des Autopiloten')}${tg('Tipps zeigen', 'Markiert im Spiel, was du drücken sollst', 'tip')}${tg('Autopilot', 'Spielt für dich, auch das nächste Spiel', 'auto')}<div><div class="lab">Tempo</div><div class="seg">${[[1, 'Normal'], [3, '3-fach'], [10, '10-fach'], [0, 'Sofort']].map(([v, t]) => `<button class="${d.speed === v ? 'on' : ''}" data-speed="${v}">${t}</button>`).join('')}</div></div>${tg('Gegner fest einstellen', 'Sonst passen sie sich an wie immer', 'fix')}${d.fix ? range('opp', 'Stärke der Gegner') : ''}${tg('Spiele zählen mit', 'Für Statistik, Liste und Einschätzung', 'count')}${btn('lauf', 'Testlauf: viele Spiele auf einmal')}<div class="two">${btn('devoff', 'Ausschalten')}${btn('close', 'Fertig', 'm')}</div></div>`
+  },
+  lauf() {
+    const d = S.dev, b = S.notes.bot, r = lastRun(), busy = lauf.state !== 'idle', pc = (x, n) => n ? Math.round(x / n * 100) + ' %' : '–', num = x => sgn(Math.round(x * 10) / 10).replace('.', ',')
+    const top = `<h2>Testlauf</h2><div>Der Autopilot spielt auf Niveau ${d.level} gegen ${S.opp.map(f => FIG[f].name).join(' und ')}, ${d.fix ? `fest auf Stärke ${d.opp}` : `Stärke wie gerade bei dir (allein ${Math.round(b.solo)}, Gegenspiel ${Math.round(b.def)})`}. Ohne Kontra, Bock und Ramsch.</div>`
+    if (busy) return `<div class="pane dark">${top}<div class="lauf"><b>${lauf.done}</b> Spiele fertig</div><div class="note">${lauf.state === 'load' ? 'Die Skat-KI wird mehrfach geladen …' : `Noch ${lauf.left} Sekunden, ${lauf.workers} Tische gleichzeitig`}</div><div class="meter"><i style="width:${lauf.state === 'run' ? 100 - lauf.left / d.mins / .6 : 0}%"></i></div><div class="note">Lass die App so lange offen.</div>${btn('laufstop', 'Jetzt auswerten', 'm', lauf.state === 'load')}</div>`
+    const seg = `<div class="pap" style="padding:3px"><div class="seg">${[[1, '1 Minute'], [3, '3 Minuten']].map(([v, t]) => `<button class="${d.mins === v ? 'on' : ''}" data-mins="${v}">${t}</button>`).join('')}</div></div>`
+    const res = r ? `<div class="board lauftab"><table><tr><th>${r.s.n} Spiele</th><th>Auto</th>${[1, 2].map(p => `<th>${FIG[r.o.seats[p]].name}</th>`).join('')}</tr>${[['Allein', w => pc(w.solo, r.s.n)], ['davon gew.', w => pc(w.won, w.solo)], ['Gegenspiel gew.', w => pc(w.held, w.def)], ['Punkte je Spiel', w => num(w.points)], ['Seeger-Fabian', w => num(w.seeger)]].map(([t, f]) => `<tr><td>${t}</td>${r.s.who.map(w => `<td>${f(w)}</td>`).join('')}</tr>`).join('')}</table></div>
+      <div>Niveau ${r.o.lv} gegen ${r.o.bs === r.o.bd ? r.o.bs : `${r.o.bs}/${r.o.bd}`}: Der Autopilot gewinnt etwa <b>${pc(r.s.p12, 1)}</b> der Partien mit 12 Spielen und <b>${pc(r.s.p36, 1)}</b> mit 36.${r.s.n < 100 ? ' Bei so wenigen Spielen ist das nur grob.' : ''}</div>
+      <div><div class="lab">Zahlencode mit allen Spielen (${d.code.length} Ziffern)</div><textarea id="zahlen" readonly rows="3" aria-label="Zahlencode">${d.code}</textarea><div id="kopiert" class="note" role="status">${ui.copied || ''}</div></div>${btn('laufcopy', 'Zahlencode kopieren', 'm')}` : ''
+    return `<div class="pane dark">${top}${ui.runFail ? `<div>${ui.runFail}</div>` : ''}${seg}${btn('laufstart', r ? 'Neuer Testlauf' : 'Testlauf starten', r ? '' : 'm')}${res}${btn('dev', 'Zurück')}</div>`
   },
   words: () => `<div class="pane dark ${L.land ? 'wide' : ''}"><h2>Begriffe</h2><div class="glossar">${Object.values(WORDS).map(([t, x]) => `<div><b>${t}</b>${x}</div>`).join('')}</div>${btn('close', 'Zurück', 'm')}</div>`,
   re: () => `<div class="pane dark"><h2>${nm(G().contraBy)} sagt Kontra!</h2><div>Das Spiel zählt jetzt doppelt. Bist du dir sicher? Mit ${wo('kontra', 'Re')} zählt es vierfach, für beide Seiten.</div><div class="two">${btn('nore', 'Weiterspielen')}${btn('re', 'Re sagen', 'm')}</div></div>`,
@@ -608,7 +637,7 @@ async function awake() { try { wake = await navigator.wakeLock.request('screen')
 const enter = () => { full(); awake(); try { if (!history.state?.table) history.pushState({ table: 1 }, '') } catch (e) { /* egal */ } }
 function begin(fn) { enter(); if (needsNets() && brain.state === 'loading') { ui.sheet = 'wait'; ui.after = fn; draw() } else { ui.sheet = null; fn() } }
 const DO = {
-  menu: () => { ui.sheet = 'menu' }, score: () => { ui.sheet = 'score' }, how: () => { ui.sheet = 'how' }, about: () => { ui.sheet = 'about' }, rules: () => { ui.sheet = 'rules' }, prefs: () => { ui.sheet = 'prefs' }, words: () => { ui.sheet = 'words' }, kontra: myContra, dev: () => { ui.sheet = 'dev' }, devoff: () => { S.dev = fresh().dev; ui.tip = null; save(); DO.close() }, unlock: () => { ui.wrong = $('#code').value.trim().toUpperCase() !== 'GIG'; if (!ui.wrong) { S.dev.on = true; save(); ui.sheet = 'dev' } }, re: () => myRe(true), nore: () => myRe(false), coach: () => { coach() }, history: () => { ui.past = null; ui.sheet = 'history' }, last: () => { ui.sheet = 'last' },
+  menu: () => { ui.sheet = 'menu' }, score: () => { ui.sheet = 'score' }, how: () => { ui.sheet = 'how' }, about: () => { ui.sheet = 'about' }, rules: () => { ui.sheet = 'rules' }, prefs: () => { ui.sheet = 'prefs' }, words: () => { ui.sheet = 'words' }, kontra: myContra, dev: () => { ui.sheet = 'dev' }, lauf: () => { ui.copied = ''; ui.sheet = 'lauf' }, laufstart: () => { testRun() }, laufstop: stopRun, laufcopy: () => { copyRun() }, devoff: () => { S.dev = fresh().dev; ui.tip = null; save(); DO.close() }, unlock: () => { ui.wrong = $('#code').value.trim().toUpperCase() !== 'GIG'; if (!ui.wrong) { S.dev.on = true; save(); ui.sheet = 'dev' } }, re: () => myRe(true), nore: () => myRe(false), coach: () => { coach() }, history: () => { ui.past = null; ui.sheet = 'history' }, last: () => { ui.sheet = 'last' },
   hands: () => { ui.sheet = 'hands' }, result: () => { ui.sheet = ui.past ? 'past' : 'result' }, full: () => { full(); ui.sheet = null },
   close: () => { if (ui.sheet === 're') return myRe(false); ui.past = null; ui.sheet = ui.view === 'table' && G()?.phase === 'done' ? (M().over ? 'final' : 'result') : null },
   home: () => { run++; ui.view = 'start'; ui.sheet = null; ui.say = {}; ui.think = null; ui.hold = null; clearCards(); if (M()?.over) S.match = null; save(); wake?.release?.().catch(() => {}) },
@@ -628,6 +657,7 @@ app.addEventListener('click', e => {
   if (b?.disabled || b?.tagName === 'A') return
   if (!b && e.target.closest('.trio')) { taps = Date.now() - tapAt < 700 ? taps + 1 : 1; tapAt = Date.now(); if (taps === 5) { taps = 0; ui.sheet = 'notes'; draw() } return }
   if (!b && ui.sheet === 'about' && e.target.closest('.pane')) { taps = Date.now() - tapAt < 1200 ? taps + 1 : 1; tapAt = Date.now(); if (taps === 3) { taps = 0; ui.wrong = false; ui.sheet = S.dev.on ? 'dev' : 'code'; draw(); $('#code')?.focus() } return }
+  if (d.mins) { S.dev.mins = +d.mins; save(); return draw() }
   if (d.speed) { S.dev.speed = +d.speed; save(); return draw() }
   if (d.dev) { S.dev[d.dev] = !S.dev[d.dev]; save(); return draw() }
   if (d.do) { document.querySelector('.fox')?.remove(); DO[d.do](); return draw() }

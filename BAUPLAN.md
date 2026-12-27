@@ -49,4 +49,4 @@ Bis zu 100 Spiele unter `stammtisch.log`. `ui.past` ist ein geöffnetes altes Sp
 
 ## Testmodus
 
-„Über das Spiel“, dreimal auf eine freie Fläche tippen, Code GIG. Tipps und Autopilot auf wählbarem Niveau, Tempo bis „Sofort“ (`pace`), Gegner auf Wunsch fest. Solche Spiele zählen nur mit, wenn „Spiele zählen mit“ an ist. Der Code steht im Quelltext und ist kein Schutz. Test: `test/dev.mjs`.
+„Über das Spiel“, dreimal auf eine freie Fläche tippen, Code GIG. Tipps und Autopilot auf wählbarem Niveau, Tempo bis „Sofort“ (`pace`), Gegner auf Wunsch fest. Solche Spiele zählen nur mit, wenn „Spiele zählen mit“ an ist. Testlauf (`testlauf.js`, `sim.js`): bis zu vier Worker spielen eine oder drei Minuten ohne Anzeige, das Ergebnis ist ein Zahlencode mit allen Spielen. Lesen: `node tools/testlauf.mjs <code oder datei> [spielnummer]`. Ändert sich am Aufbau etwas, `VERSION` erhöhen. Der Code zum Öffnen steht im Quelltext und ist kein Schutz. Test: `test/dev.mjs`.
