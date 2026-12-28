@@ -63,6 +63,6 @@ export function countHand(s, g, outs) { // gibt neue Erfolge zurueck
 }
 export function countTour(s, t) {
   const id = []; s.n++; if (t.rank[0] !== 1) { s.streak = 0; return [] }
-  s.won++; s.streak++; id.push('sieg'); if (t.len === 4) id.push('blitz'); if (t.stacks.length === 7) id.push('sechs'); if (t.level === 'schwer') id.push('schwer'); if (s.streak >= 3) id.push('serie'); if (t.low <= t.start / 10) id.push('comeback'); return win(s, id)
+  s.won++; s.streak++; id.push('sieg'); if (t.len === 4) id.push('blitz'); if (t.stacks.length === 7) id.push('sechs'); if (t.level === 'schwer' && !t.mix) id.push('schwer'); if (s.streak >= 3) id.push('serie'); if (t.low <= t.start / 10) id.push('comeback'); return win(s, id)
 }
 export const countBluff = s => { s.bluffs++; return win(s, ['bluff']) }

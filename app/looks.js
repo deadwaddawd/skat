@@ -22,7 +22,10 @@ export const ruhig = () => now === 'ruhig'
 export function setLook(k, farbe) {
   if (k === 'ruhig' && !FARBEN[farbe]) farbe = 'gruen'
   if (k !== 'ruhig' && k !== 'wirtshaus' && !PACKS[k]) return false
-  const neu = k !== now, P = PACKS[k], app = document.getElementById('app'), meta = c => { document.querySelector('meta[name=theme-color]').content = c }; let el = document.getElementById('look')
+  const neu = k !== now, P = PACKS[k], app = document.getElementById('app'), meta = c => { // ein frisches Element, weil das iPhone ein geaendertes nicht immer uebernimmt; dasselbe gilt fuer die Farbe hinter der Uhr
+    const m = document.createElement('meta'); m.name = 'theme-color'; m.content = c; document.querySelector('meta[name=theme-color]')?.remove(); document.head.append(m)
+    document.documentElement.style.backgroundColor = document.body.style.backgroundColor = c; try { localStorage.setItem('stammtisch.farbe', c) } catch {}
+  }; let el = document.getElementById('look')
   if (!neu && k !== 'ruhig') return false
   now = k
   if (!el) { el = document.createElement('style'); el.id = 'look'; document.head.append(el) }

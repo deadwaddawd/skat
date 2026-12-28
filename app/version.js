@@ -1,5 +1,6 @@
 // Fassungen der App, neueste zuerst: Nummer, Datum, was neu ist. Jede Veroeffentlichung bekommt eine neue Nummer (tools/release.mjs prueft das)
 export const VERSIONS = [
+  [16, '28.12.2026', ['Tisch und Karten nutzen den Platz oben', 'Poker: Stärke der Gegner im Turnier umstellen', 'Der Streifen hinter der Uhr nimmt die gewählte Farbe an']],
   [15, '28.12.2026', ['Neues, ruhiges Aussehen in drei Farben', 'Helle oder dunkle Karten', 'Poker: alle Gegner auf einmal am Tisch', 'Skat: Karten liegen bei der Person, die sie gespielt hat']],
   [14, '28.12.2026', ['Poker: Analyse nach jeder Hand', 'Poker: Verlauf mit allen Turnieren und deinen häufigsten Fehlern', 'Poker: Züge vormerken, während die anderen dran sind', 'Poker: Blitzturnier gegen zwei Gegner', 'Poker: mehr Statistik und Erfolge', 'Die Versionsnummer steht jetzt in der App']],
   [13, '28.12.2026', ['Startseite mit Umschalter: immer nur Skat oder Poker']],

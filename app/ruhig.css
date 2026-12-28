@@ -58,10 +58,10 @@ button:focus-visible{outline:2.5px solid var(--a);outline-offset:2px}
 
 /* Startseite */
 #start{display:block;background:var(--bg);overflow:hidden auto}#start[hidden]{display:none}
-.st{height:100%;width:100%;margin:0 auto;max-width:520px;padding:calc(var(--top) + clamp(4px,(100vh - 640px)*.24,48px)) max(20px,var(--rgt)) calc(max(var(--bot),10px) + clamp(0px,(100vh - 640px)*.06,14px)) max(20px,var(--lft));display:flex;flex-direction:column;justify-content:space-between;gap:clamp(4px,1.4vh,14px)}
+.st{height:100%;width:100%;margin:0 auto;max-width:520px;padding:calc(var(--top) + clamp(4px,(100vh - 640px)*.05,10px)) max(20px,var(--rgt)) calc(max(var(--bot),10px) + clamp(0px,(100vh - 640px)*.06,14px)) max(20px,var(--lft));display:flex;flex-direction:column;justify-content:space-between;gap:clamp(4px,1.4vh,14px)}
 .oben{display:flex;justify-content:space-between;align-items:center}.wahl{display:flex;gap:26px;padding:0;background:none;border-radius:0}.wahl button,.wahl .on{min-height:44px;background:none;border-radius:0;box-shadow:none;font-size:1.3rem;font-weight:600;color:var(--dim);border-bottom:2.5px solid #0000}.wahl .on{color:var(--ink);border-color:var(--a)}
 .icons{position:static;gap:4px}.ic{background:none;box-shadow:none;border-radius:50%}.ic svg{width:24px;height:24px;stroke:var(--ink)}
-.stisch{position:relative;flex:0 1 13.2rem;min-height:6.6rem;width:min(78%,24rem);margin:1.4rem auto .4rem}.stisch .tisch{inset:0;border-radius:3.2rem;--r:2.7rem}.stisch .tg b{font-size:.95rem}
+.stisch{position:relative;flex:0 1 17rem;min-height:6.6rem;width:min(78%,24rem);margin:1.4rem auto .4rem}.stisch .tisch{inset:0;border-radius:3.2rem;--r:2.7rem}.stisch .tg b{font-size:.95rem}
 .sk{position:absolute;inset:0;display:flex;justify-content:center;align-items:center;height:100%;padding:12% 0 6%}.sk svg{height:100%;max-height:6.4rem;border-radius:9%/6.4%;filter:drop-shadow(0 1px 2px #0005);rotate:-5deg}.sk svg+svg{rotate:5deg;margin-left:-.65rem}
 .unten{display:grid;gap:clamp(6px,1.9vh,22px)}.opt3{display:grid;border-bottom:1px solid var(--rim)}.opt3 button{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:clamp(44px,6.5vh,54px);border-top:1px solid var(--rim);font-size:1.05rem;color:var(--dim);text-align:left}.opt3 b{font-weight:600;color:var(--ink)}.opt3 .lvl{all:unset;font-weight:600;color:var(--ink);text-align:right}
 .st .btn.m,.st .weiter .btn{min-height:clamp(50px,7.4vh,60px);font-size:1.2rem;font-weight:600}.st .weiter{grid-template-columns:1fr 6rem;gap:10px}.st .weiter .btn{padding:0 6px;align-content:center}.st .weiter .btn.m{line-height:1.2}.st .btn small{font-size:.875rem;font-weight:500}.st .weiter .btn:not(.m){font-size:1.05rem}
@@ -93,7 +93,7 @@ button:focus-visible{outline:2.5px solid var(--a);outline-offset:2px}
 #poker[data-land="1"] #pbar.pan{gap:10px 16px;padding-top:12px;padding-inline:18px;align-items:center}#poker[data-land="1"] #praise{gap:4px}#poker[data-land="1"] .kn{grid-template-columns:6rem 9.4rem}#poker[data-land="1"] .kn.eins{grid-template-columns:9.4rem}
 
 /* Blaetter */
-#sheet{background:var(--bg);padding:calc(var(--top) + clamp(16px,4vh,44px)) max(20px,var(--rgt)) calc(max(var(--bot),12px) + 14px) max(20px,var(--lft));font-size:1rem;line-height:1.35}
+#sheet{background:var(--bg);padding:calc(var(--top) + clamp(14px,2.4vh,20px)) max(20px,var(--rgt)) calc(max(var(--bot),12px) + 14px) max(20px,var(--lft));font-size:1rem;line-height:1.35}
 .pane,.pane.dark,.pane.pap{background:none;box-shadow:none;border:0;padding:0;margin:0 auto;gap:18px;color:var(--ink);align-content:start;width:min(100%,30rem);transform:none;border-radius:0}.pane.wide{width:min(100%,54rem)}
 .pane h2{font:600 1.75rem/1.15 Figtree;letter-spacing:-.02em;text-align:left}
 .pane .hand{font:500 1rem/1.3 Figtree;color:var(--dim)!important}
@@ -136,3 +136,4 @@ button:focus-visible{outline:2.5px solid var(--a);outline-offset:2px}
 .altd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.altd button{border:1.5px solid var(--rim);border-radius:12px;min-height:44px;font-weight:600;font-size:.95rem}.altd .on{background:var(--a);color:var(--on);border-color:var(--a)}
 @media (max-width:360px){.altd{grid-template-columns:1fr 1fr}}
 #poker[data-land="1"] .own span{max-width:11.4rem;white-space:normal;text-align:center;text-wrap:balance}
+.seg [data-plvt]{flex:1 1 auto;padding:2px 4px}

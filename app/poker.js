@@ -12,7 +12,7 @@ import { air, keepTime, flights, wandel } from './leben.js'
 import * as sound from './sound.js'
 
 const KEY = 'stammtisch.poker', IDS = [null, 'mia', 'otto', 'lena', 'gast0', 'gast1', 'gast2'], PLACE = ['', 'Erster', 'Zweiter', 'Dritter', 'Vierter', 'Fünfter', 'Sechster', 'Siebter'], CHIPS = 1500, FOES = [3, 4, 5, 6], BLITZ = 4 // Blitz: zwei Gegner, 500 Chips, Blinds steigen alle 4 Haende
-const LV = { auto: 'Automatisch', leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' }, LEN = { 4: ['Blitz', 15], 8: ['Kurz', 40], 12: ['Normal', 55], 20: ['Lang', 70] }
+const LV = { auto: 'Automatisch', leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' }, LVN = { ...LV, mix: 'Wechselnd' }, LEN = { 4: ['Blitz', 15], 8: ['Kurz', 40], 12: ['Normal', 55], 20: ['Lang', 70] }
 const $ = s => document.querySelector(s), num = x => x.toLocaleString('de-DE'), code = c => SUITS[c & 3].toUpperCase() + RANKS[c >> 2], ruhig = () => C.ruhig(), nameIn = (l, p) => !p ? 'Du' : ruhig() ? l?.[p - 1] || 'Gegner ' + p : p > 3 ? gast(p - 4)[0] : FIG[IDS[p]].name, nameOf = p => nameIn(S.t?.namen, p), zeros = n => Array(n).fill(0), upto = n => [...Array(n).keys()]
 const foes = () => upto(S.t.stacks.length).slice(1), all = () => upto(S.t.stacks.length)
 const fresh = () => ({ v: 1, set: { level: 'auto', len: 12, foes: 3, help: true }, skill: L.freshSkill(), known: false, stats: V.freshStats(), t: null, namen: namen(6) })
@@ -57,6 +57,7 @@ function newTournament() {
 }
 function deal() {
   const t = S.t, [sb, ante] = blinds(t); if (t.warm) t.stacks = t.stacks.map(x => x < 500 ? CHIPS : x); if (t.g) do t.button = (t.button + 1) % t.stacks.length; while (!t.stacks[t.button])
+  if (LV[t.neu]) { if (t.neu !== t.level) { t.level = t.neu; t.mix = true; t.x = L.weak(t.level, S.skill); brain = null } delete t.neu } // Staerke wurde im Turnier umgestellt
   weiter(3); t.before = t.stacks.slice(); t.g = E.start({ stacks: t.stacks, button: t.button, sb, ante }); t.done = false
   Object.assign(ui, blank(), { from: 0, page: ui.page }); if (t.g.turn > 0) turnTo(t.g.turn); else if (gone(ui.page)) ui.page ^= 1; ui.note = !t.warm && t.hand && t.hand % t.len === 0 && t.hand / t.len < E.LEVELS.length ? `Blinds steigen auf ${sb}/${2 * sb}` : ''; save()
 }
@@ -70,12 +71,12 @@ function settle() {
   for (const p of all().filter(p => t.before[p] > 0 && !t.stacks[p]).sort((a, b) => t.before[a] - t.before[b])) { t.rank[p] = left--; t.outAt[p] = t.hand }
   if (left === 1 || t.rank[0]) {
     if (left > 1) rest(left); else t.rank[t.stacks.findIndex(x => x > 0)] = 1
-    t.over = true; ui.news.push(...V.countTour(S.stats, t)); tour(); if (t.level === 'auto') L.placed(S.skill, t.rank[0], t.stacks.length)
+    t.over = true; ui.news.push(...V.countTour(S.stats, t)); tour(); if (t.level === 'auto' && !t.mix) L.placed(S.skill, t.rank[0], t.stacks.length)
   }
   save()
 }
 // Turnier in den Verlauf schreiben
-function tour() { const t = S.t; LOG.tours = [...LOG.tours.filter(x => x.id !== t.id), { id: t.id, d: Date.now(), n: t.stacks.length, len: t.len, lv: t.level, w: t.warm ? 1 : 0, r: t.rank[0], h: t.hand }].slice(-V.TOURS); saveLog() }
+function tour() { const t = S.t; LOG.tours = [...LOG.tours.filter(x => x.id !== t.id), { id: t.id, d: Date.now(), n: t.stacks.length, len: t.len, lv: t.mix ? 'mix' : t.level, w: t.warm ? 1 : 0, r: t.rank[0], h: t.hand }].slice(-V.TOURS); saveLog() }
 // Bewertet die neuesten Haende zuerst, immer eine auf einmal, damit nichts ruckelt
 function study() {
   clearTimeout(study.k); const h = LOG.hands.findLast(x => !x.v); if (!h) return
@@ -184,6 +185,7 @@ export const DO = {
 }
 export function click(d) { // Knoepfe ohne data-do
   if (d.pre) { setRaise(preset(d.pre === 'all' ? 'all' : +d.pre)); return true }
+  if (d.plvt) { const t = S.t; if (d.plvt === t.level) delete t.neu; else t.neu = d.plvt; save(); return true }
   if (d.plv) { S.set.level = d.plv; save(); return true }
   if (d.pfoes) { S.set.foes = +d.pfoes; save(); return true }
   if (d.page) { ui.page = +d.page; for (const q in ui.say) if (!sees(+q)) delete ui.say[q]; return true }
@@ -344,7 +346,7 @@ const HIST = {
     const o = V.sum(LOG.hands), top = Math.max(1, ...Object.values(o.kinds).map(k => k.n)), ids = [...new Set(LOG.hands.map(h => h.t))].reverse()
     const over = o.n < 15 ? `<div>Nach ein paar Händen steht hier, was dich am meisten kostet.</div>` : `<div class="figs"><div><b>${Math.round(100 * o.good / o.n)} %</b>gute Entscheidungen</div><div><b>${o.n}</b>bewertet</div></div>${o.worst ? `<div class="pap rev"><b>${V.KINDS[o.worst][0]}: Das kostet dich am meisten</b><p>${V.KINDS[o.worst][1]}</p></div><div class="bars parten">${Object.entries(o.kinds).sort((a, b) => b[1].n - a[1].n).map(([k, z]) => `<div><span>${V.KINDS[k][0]}</span><i><u style="width:${z.n / top * 100}%"></u></i><span>${z.n}×</span></div>`).join('')}</div>` : ''}`
     const list = ids.map(id => { const hs = LOG.hands.filter(h => h.t === id), t = LOG.tours.find(x => x.id === id), s = V.sum(hs), now = S.t?.id === id && !S.t.over
-      return `<button data-tour="${id}"><span><b>${hs[0].w ? 'Einspielen' : t ? `Platz ${t.r} von ${t.n}` : now ? 'Läuft noch' : 'Abgebrochen'}</b><small>${day(hs[0].d)}${t && !t.w ? `, ${LEN[t.len]?.[0]}, ${LV[t.lv]}` : ''}</small></span><span class="rechts"><b>${s.n ? Math.round(100 * s.good / s.n) + ' % gut' : '–'}</b><small>${hs.length} ${hs.length === 1 ? 'Hand' : 'Hände'}</small></span></button>` }).join('')
+      return `<button data-tour="${id}"><span><b>${hs[0].w ? 'Einspielen' : t ? `Platz ${t.r} von ${t.n}` : now ? 'Läuft noch' : 'Abgebrochen'}</b><small>${day(hs[0].d)}${t && !t.w ? `, ${LEN[t.len]?.[0]}, ${LVN[t.lv]}` : ''}</small></span><span class="rechts"><b>${s.n ? Math.round(100 * s.good / s.n) + ' % gut' : '–'}</b><small>${hs.length} ${hs.length === 1 ? 'Hand' : 'Hände'}</small></span></button>` }).join('')
     return `<div class="pane dark ${C.L().land ? 'wide' : ''}"><h2>Verlauf</h2>${over}${wait(LOG.hands)}${list ? `<div class="lab">Turniere</div><div class="liste">${list}</div><div class="note" style="text-align:left">Gemerkt werden die letzten ${V.MAX} Hände, nur auf diesem Gerät.</div>` : ''}${btn('pstats', 'Zurück', 'm')}</div>`
   },
   ptour() {
@@ -377,7 +379,9 @@ export const SHEETS = {
   pend: () => { const t = S.t, o = all().sort((a, b) => t.rank[a] - t.rank[b]), me = t.rank[0]; return `<div class="pane dark"><h2>${me === 1 ? 'Turnier gewonnen!' : `Du bist ${PLACE[me]}`}</h2>${ruhig() ? '' : `<div class="trk pend">${foes().map(p => `<div>${who(IDS[p], t.rank[p] < me ? 'froh' : 'sauer', 'face')}</div>`).join('')}</div>`}<div class="board"><table>${o.map(p => `<tr class="${p ? '' : 'sum'}"><td>${t.rank[p]}. ${nameOf(p)}</td><td>${t.rank[p] === 1 ? 'alle Chips' : `raus in Hand ${t.outAt[p]}`}</td></tr>`).join('')}</table></div><div class="note">${S.stats.won} von ${S.stats.n} ${S.stats.n === 1 ? 'Turnier' : 'Turnieren'} gewonnen. Gegner: ${LV[t.level]}.</div><div class="two">${btn('home', 'Startseite')}${btn('ptable', 'Alle Hände')}</div>${btn('pstart', 'Revanche', 'm')}</div>` },
   ...HIST
 }
-export const helpRow = () => `<button class="row ${S.set.help ? 'on' : ''}" data-do="phelp" aria-pressed="${S.set.help}"><span>Handhilfe<small>Zeigt, was du hast, und deine Chance</small></span><i class="tg"></i></button>`
+// Nur im laufenden Turnier; die Startseite legt die Staerke fuer das naechste fest
+const lvRow = () => { const t = S.t; return C.view() !== 'poker' || !t || t.warm || t.over ? '' : `<div><div class="lab">Stärke der Gegner${t.neu ? ', gilt ab der nächsten Hand' : ''}</div><div class="pap" style="padding:3px">${seg(Object.entries(LV), t.neu || t.level, 'plvt')}</div></div>` }
+export const helpRow = () => lvRow() + `<button class="row ${S.set.help ? 'on' : ''}" data-do="phelp" aria-pressed="${S.set.help}"><span>Handhilfe<small>Zeigt, was du hast, und deine Chance</small></span><i class="tg"></i></button>`
 export const over = () => C.view() === 'poker' && !!S.t?.over && !!ui.res
 export function init(ctx) { C = ctx; restore() }
 export const unlearn = () => { S.skill = L.freshSkill(); S.known = false; save() }

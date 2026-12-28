@@ -287,3 +287,4 @@ table{border-collapse:collapse;width:100%;font:400 1.3rem/1 var(--fh);font-varia
 
 /* Aussehen und Testmodus, solange ein altes Design an ist */
 .farben,.altd,.kart,.kfw{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.kart,.kfw{grid-template-columns:1fr 1fr}.farben button,.altd button,.kart button,.kfw button{min-height:48px;border-radius:12px;background:#0002;font-weight:600;padding:8px 4px}.farben .on,.altd .on,.kart .on,.kfw .on{outline:3px solid var(--a)}.farben i,.kart div,.kf{display:none}.pfeil{width:10px;height:10px;border:solid;border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:6px;flex:none}
+.seg [data-plvt]{flex:1 1 auto;padding:2px 4px}
