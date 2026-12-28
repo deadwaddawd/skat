@@ -8,7 +8,7 @@ import { run as lauf, startRun, stopRun } from './testlauf.js'
 import { decode, summary } from './sim.js'
 import { LOOKS, setLook, pack } from './looks.js'
 import { freshStats, cleanStats, FEATS, countGame, countMatch } from './stats.js'
-import { freshNotes, cleanNotes, takeNotes, noteBid, niveau, opponent, partner, read } from './notes.js'
+import { freshNotes, cleanNotes, takeNotes, noteBid, niveau, opponent, partner, fixed, read } from './notes.js'
 import { brain, ask, loadBrain } from './brain.js'
 
 const $ = s => document.querySelector(s), app = $('#app'), KEY = 'stammtisch.v1'
@@ -52,12 +52,11 @@ const M = () => S.match, G = () => S.match?.g
 const nameOf = p => p === 0 ? 'Du' : FIG[M().seats[p]].name
 const bot = p => {
   const id = M().seats[p], g = G(), role = g.contract && g.declarer === p ? 'solo' : 'def', k = M().skill
-  if (S.level[id] !== 'auto') return { id, level: S.level[id], mut: FIG[id].mut, skill: 1, temp: 0 }
+  if (S.level[id] !== 'auto') return { id, ...fixed(S.level[id], { duSolo: !!g.contract && g.declarer === 0, solo: role === 'solo', mate: !!g.contract && g.declarer !== null && g.declarer !== 0 && g.declarer !== p, mut: FIG[id].mut }) }
   // Automatisch: spielst du allein, zaehlt dein Niveau als Alleinspieler, sonst das im Gegenspiel. Dein Partner spielt etwas besser als der Gegner
   const mine = g.contract && g.declarer === 0 ? 'solo' : 'def', own = S.dev.on && S.dev.fix ? S.dev.opp : k?.[mine] ?? 50, lv = g.contract && g.declarer !== null && g.declarer !== 0 && g.declarer !== p ? partner(own) : own
   return { id, ...opponent(lv, role === 'solo', FIG[id].mut) }
 }
-const needsNets = () => S.opp.some(o => S.level[o] === 'auto' || S.level[o] === 'schwer')
 const leadRel = (g, p) => (g.fore - p + 3) % 3 // wer kommt heraus, vom Spieler aus gezaehlt
 const relTop = (g, p) => [0, 1, 2].map(i => i ? g.bid.top[(p + i) % 3] : 0)
 
@@ -480,7 +479,7 @@ function start() {
   const el = $('#start'); el.hidden = ui.view !== 'start'; if (el.hidden) return
   const { W, H, land } = L, sideways = land && H <= 560, w = sideways ? W * .46 : W, h = sideways ? H : Math.max(Math.min(H * .43, 400), Math.min(H - 590 * L.u, 560)), fw = Math.min(w, 560) / 3, m = M()
   const kb = Object.keys(FIG).find(f => !S.opp.includes(f)), order = [S.opp[0], kb, S.opp[1]]
-  const load = needsNets() ? brain.state === 'loading' ? `<div><div class="note" style="margin-bottom:5px">Die Skat-KI wird geladen: ${Math.round(brain.progress * 100)} %</div><div class="meter"><i style="width:${brain.progress * 100}%"></i></div></div>` : brain.state === 'failed' ? '<div class="note">Die Skat-KI ließ sich nicht laden. Bis dahin spielen alle auf „Mittel“. <button data-do="reload" style="text-decoration:underline;min-height:44px">Noch mal laden</button></div>' : '' : ''
+  const load = brain.state === 'loading' ? `<div><div class="note" style="margin-bottom:5px">Die Skat-KI wird geladen: ${Math.round(brain.progress * 100)} %</div><div class="meter"><i style="width:${brain.progress * 100}%"></i></div></div>` : brain.state === 'failed' ? '<div class="note">Die Skat-KI ließ sich nicht laden. Bis dahin spielen alle nach einfachen Regeln. <button data-do="reload" style="text-decoration:underline;min-height:44px">Noch mal laden</button></div>' : ''
   const top = el.scrollTop
   el.innerHTML = `<div class="room" style="height:${h}px">${wall(w, h)}${sign()}<div class="trio" style="top:${h - fw * 1.02 - 30}px">${order.map((f, i) => `<div style="transform:scale(${i === 1 ? .82 : 1.05});transform-origin:50% 100%">${who(f, i === 1 ? 'ruhig' : 'froh')}</div>`).join('')}</div><div class="rim" style="left:0;right:0;bottom:0;height:38px"></div>${order.map((f, i) => `<div class="pl" style="left:${w / 2 + (i - 1) * fw}px;bottom:6px">${FIG[f].name}</div>`).join('')}</div>
   <div class="st"><div class="seats">${order.map((f, i) => `<div class="${i === 1 ? 'seat off' : 'seat'}"><button data-swap="${f}" style="width:100%;min-height:44px" aria-label="${FIG[f].name} ${i === 1 ? 'an den Tisch holen' : 'zuschauen lassen'}"><b>${i === 1 ? 'schaut zu' : FIG[f].name}</b><span>${i === 1 ? 'an den Tisch holen' : FIG[f].art}</span></button>${i === 1 ? '' : `<button class="lvl" data-lvl="${f}">${LNAME[S.level[f]]}</button>`}</div>`).join('')}</div>
@@ -504,7 +503,7 @@ const SHEETS = {
   menu: () => `<div class="pane dark"><h2>Kurze Pause</h2>${btn('close', 'Weiterspielen', 'm')}<div class="two">${btn('score', 'Spielstand')}${btn('stats', 'Statistik')}${btn('rules', 'Hausregeln')}${btn('prefs', 'Einstellungen')}${btn('looks', 'Design')}${btn('full', 'Vollbild')}${btn('how', 'Bedienung')}${btn('words', 'Begriffe')}</div>${S.dev.on ? btn('dev', 'Testmodus') : ''}${btn('home', 'Zur Startseite')}<div class="note">Der Stand ist gespeichert, du kannst jederzeit weiterspielen.</div></div>`,
   score: () => `<div class="pane dark"><h2>Spielstand</h2>${M().rows.length ? board(36) : '<div>Noch ist kein Spiel zu Ende.</div>'}${btn('close', 'Zurück', 'm')}</div>`,
   how: () => `<div class="pane dark"><h2>So geht’s</h2><div><b>Reizen:</b> „Ja“ hält das Gebot, „Passen“ steigt aus.</div><div><b>Drücken:</b> Zwei Karten antippen, dann das Spiel wählen.</div><div><b>Ausspielen:</b> Antippen hebt die Karte, ein zweiter Tipp spielt sie. Dunkle Karten darfst du gerade nicht legen.</div><div><b>Schneller:</b> Ein Tipp auf den Tisch überspringt die Wartezeit.</div><div><b>Drehen:</b> Du kannst das Handy jederzeit drehen.</div>${btn('close', 'Alles klar', 'm')}</div>`,
-  about: () => `<div class="pane dark"><h2>Über das Spiel</h2><div>Das Spiel läuft ganz auf deinem Gerät. Karten, Züge und Spielstand verlassen es nicht.</div><div>Gegner auf „Automatisch“ merken sich, wie du spielst, und stellen sich auf dich ein. Auch das bleibt nur hier. <button data-do="tear" style="text-decoration:underline;min-height:44px">Gemerktes löschen</button></div><div>Die Gegner auf „Schwer“ und „Automatisch“ nutzen SkatZero, eine freie Skat-KI von Jimboom7 (MIT-Lizenz). „Automatisch“ passt sich dir an.</div><div>Alle Bots kennen nur ihre eigene Hand, das Reizen und die gespielten Karten.</div><div>Das Design Kanzlerrunde ist Satire: gezeichnete Figuren, alle Sprüche frei erfunden.</div><a href="LICENSES.txt" style="color:#ffe3a0;padding:10px 0">Lizenztexte</a>${btn('close', 'Zurück', 'm')}</div>`,
+  about: () => `<div class="pane dark"><h2>Über das Spiel</h2><div>Das Spiel läuft ganz auf deinem Gerät. Karten, Züge und Spielstand verlassen es nicht.</div><div>Gegner auf „Automatisch“ merken sich, wie du spielst, und stellen sich auf dich ein. Auch das bleibt nur hier. <button data-do="tear" style="text-decoration:underline;min-height:44px">Gemerktes löschen</button></div><div>Alle Gegner nutzen SkatZero, eine freie Skat-KI von Jimboom7 (MIT-Lizenz): „Leicht“ und „Mittel“ gebremst, „Schwer“ mit voller Stärke. „Automatisch“ passt sich dir an.</div><div>Alle Bots kennen nur ihre eigene Hand, das Reizen und die gespielten Karten.</div><div>Das Design Kanzlerrunde ist Satire: gezeichnete Figuren, alle Sprüche frei erfunden.</div><a href="LICENSES.txt" style="color:#ffe3a0;padding:10px 0">Lizenztexte</a>${btn('close', 'Zurück', 'm')}</div>`,
   code: () => `<div class="pane dark"><h2>Code</h2><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" aria-label="Code">${ui.wrong ? '<div>Der Code stimmt nicht.</div>' : ''}<div class="two">${btn('about', 'Zurück')}${btn('unlock', 'Öffnen', 'm')}</div></div>`,
   dev() {
     const d = S.dev, tg = (l, n, key) => `<button class="row ${d[key] ? 'on' : ''}" data-dev="${key}" aria-pressed="${d[key]}"><span>${l}<small>${n}</small></span><i class="tg"></i></button>`
@@ -532,7 +531,7 @@ const SHEETS = {
   },
   last() { const l = G().last; return `<div class="pane dark"><h2>Letzter Stich</h2><div class="trk">${l.cards.map(([p, c]) => `<div>${cardFace(c)}${nm(p)}</div>`).join('')}</div><div>Ging an ${l.win ? nameOf(l.win) : 'dich'}: ${E.points(l.cards.map(t => t[1]))} Augen.</div>${btn('close', 'Zurück', 'm')}</div>` },
   quit: () => `<div class="pane dark"><h2>Neue Partie?</h2><div>Die laufende Partie geht dabei verloren.</div><div class="two">${btn('close', 'Abbrechen')}${btn('fresh', 'Neu anfangen', 'm')}</div></div>`,
-  wait: () => `<div class="pane dark"><h2>Gleich geht’s los</h2><div>Beim ersten Mal lädt die Skat-KI einmalig rund 23 MB: ${Math.round(brain.progress * 100)} %</div><div class="meter"><i style="width:${brain.progress * 100}%"></i></div>${btn('nowait', 'Sofort anfangen, erst mal auf „Mittel“')}</div>`,
+  wait: () => `<div class="pane dark"><h2>Gleich geht’s los</h2><div>Beim ersten Mal lädt die Skat-KI einmalig rund 23 MB: ${Math.round(brain.progress * 100)} %</div><div class="meter"><i style="width:${brain.progress * 100}%"></i></div>${btn('nowait', 'Sofort anfangen, erst mal einfacher')}</div>`,
   hands() { const g = V(); return `<div class="pane dark ${L.land ? 'wide' : ''}"><h2>Alle Karten</h2><div class="hands">${[0, 1, 2].map(p => `<div><div class="lab">${nm(p)}</div>${mini(E.sortHand(g.dealt[p], g.contract.k))}</div>`).join('')}<div style="display:flex;gap:26px;flex-wrap:wrap"><div><div class="lab">Skat vom Geben</div>${mini(g.contract.hand ? g.skat : g.found, 1)}</div>${g.contract.hand ? '' : `<div><div class="lab">Gedrückt</div>${mini(g.skat, 1)}</div>`}</div></div>${btn('result', 'Zurück', 'm')}</div>` },
   result() {
     if (G().contract.k === 'R') return SHEETS.ramsch()
@@ -635,7 +634,7 @@ async function full() {
 }
 async function awake() { try { wake = await navigator.wakeLock.request('screen') } catch (e) { wake = null } }
 const enter = () => { full(); awake(); try { if (!history.state?.table) history.pushState({ table: 1 }, '') } catch (e) { /* egal */ } }
-function begin(fn) { enter(); if (needsNets() && brain.state === 'loading') { ui.sheet = 'wait'; ui.after = fn; draw() } else { ui.sheet = null; fn() } }
+function begin(fn) { enter(); if (brain.state === 'loading') { ui.sheet = 'wait'; ui.after = fn; draw() } else { ui.sheet = null; fn() } }
 const DO = {
   menu: () => { ui.sheet = 'menu' }, score: () => { ui.sheet = 'score' }, how: () => { ui.sheet = 'how' }, about: () => { ui.sheet = 'about' }, rules: () => { ui.sheet = 'rules' }, prefs: () => { ui.sheet = 'prefs' }, words: () => { ui.sheet = 'words' }, kontra: myContra, dev: () => { ui.sheet = 'dev' }, lauf: () => { ui.copied = ''; ui.sheet = 'lauf' }, laufstart: () => { testRun() }, laufstop: stopRun, laufcopy: () => { copyRun() }, devoff: () => { S.dev = fresh().dev; ui.tip = null; save(); DO.close() }, unlock: () => { ui.wrong = $('#code').value.trim().toUpperCase() !== 'GIG'; if (!ui.wrong) { S.dev.on = true; save(); ui.sheet = 'dev' } }, re: () => myRe(true), nore: () => myRe(false), coach: () => { coach() }, history: () => { ui.past = null; ui.sheet = 'history' }, last: () => { ui.sheet = 'last' },
   hands: () => { ui.sheet = 'hands' }, result: () => { ui.sheet = ui.past ? 'past' : 'result' }, full: () => { full(); ui.sheet = null },
@@ -667,7 +666,7 @@ app.addEventListener('click', e => {
   if (d.kind) { ui.kind = d.kind; ui.ann = {}; if (d.kind === 'N' && !E.canNull(G(), false)) ui.ann.ouvert = true; return draw() }
   if (d.opt) { ui.ann[d.opt] = !ui.ann[d.opt]; if (d.opt === 'ouvert' && ui.ann.ouvert && ui.kind !== 'N') ui.ann.schneider = ui.ann.schwarz = true; if (d.opt === 'schwarz' && ui.ann.schwarz) ui.ann.schneider = true; if (d.opt === 'schneider' && !ui.ann.schneider) ui.ann.schwarz = ui.ann.ouvert = false; if (d.opt === 'schwarz' && !ui.ann.schwarz) ui.ann.ouvert = false; return draw() }
   if (d.set) { S.set[d.set] = JSON.parse(d.val); if (d.set === 'help') ui.helpFor = null; if (d.set === 'bock' && !S.set.bock) S.set.ramsch = Math.min(1, S.set.ramsch); sound.setSound(S.set); sound.wakeSound(); if (d.set === 'look' && setLook(S.set.look)) { ui.say = {}; clearCards() } save(); if (d.set === 'help' && G()?.phase === 'bid' && ui.view === 'table') help(); return draw() }
-  if (d.lvl) { S.level[d.lvl] = LEVELS[(LEVELS.indexOf(S.level[d.lvl]) + 1) % 4]; save(); if (needsNets()) loadBrain(); return draw() }
+  if (d.lvl) { S.level[d.lvl] = LEVELS[(LEVELS.indexOf(S.level[d.lvl]) + 1) % 4]; save(); loadBrain(); return draw() }
   if (d.swap) { // Zuschauer kommt an den Tisch, dafuer steht jemand auf
     if (M() && !M().over) { ui.sheet = 'locked'; return draw() }
     const kb = Object.keys(FIG).find(f => !S.opp.includes(f)); if (d.swap === kb) S.opp = [S.opp[1], kb]; else S.opp = S.opp.map(o => o === d.swap ? kb : o); save(); return draw()
@@ -691,7 +690,7 @@ function boot(hot) {
   if (M()?.lim && !Array.isArray(M().lim)) M().lim = null
   window.claude?.hot?.snapshot?.(() => ({ S: JSON.parse(JSON.stringify(S)) }))
   navigator.storage?.persist?.().catch(() => {}) // bittet den Browser, Notizen und Stand nicht aufzuraeumen
-  measure(); draw(); if (needsNets()) offline().then(loadBrain); else offline()
+  measure(); draw(); offline().then(loadBrain)
 }
 const hot = window.claude?.hot
 hot?.ready ? hot.ready(boot) : boot(hot?.data)

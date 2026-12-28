@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'; import fs from 'node:fs'
-import * as E from '../app/engine.js'; import * as AI from '../app/ai.js'; import { freshNotes, cleanNotes, takeNotes, noteBid, niveau, temp, read } from '../app/notes.js'; import { freshStats, cleanStats, countGame, countMatch } from '../app/stats.js'
+import * as E from '../app/engine.js'; import * as AI from '../app/ai.js'; import { freshNotes, cleanNotes, takeNotes, noteBid, niveau, temp, read, fixed } from '../app/notes.js'; import { freshStats, cleanStats, countGame, countMatch } from '../app/stats.js'
 const A = new URL('../app/', import.meta.url), rd = async f => { const b = fs.readFileSync(new URL(f, A)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
 await AI.loadNets(rd)
 // Kaputter Speicher darf nichts verderben
@@ -24,3 +24,6 @@ for (const lv of ['schwer', 'leicht', 'zufall']) {
 assert(out.schwer >= 85 && out.schwer > out.leicht && out.leicht > out.zufall); for (const r of ['solo', 'def']) for (let l = 15; l < 100; l++) assert(temp(l, r) >= temp(l + 1, r))
 { const c = cleanNotes({ v: 1, games: 5, bot: { solo: 900 }, mood: -99 }); assert.deepEqual([c.bot, c.mood], [{ solo: 100, def: 18 }, { solo: -14, def: -14 }]) }; assert.equal(st.games, st.solo + st.def); assert.deepEqual(countMatch(st, [50, 10, 20], ['schwer', 'schwer']), ['partie', 'schwer'])
 console.log('Notizbuch ok', Object.keys(st.got).join(' '))
+// Feste Stufen: Leicht schwaecher als Mittel, Mittel schwaecher als Schwer, der Partner staerker als der Gegner
+for (const duSolo of [true, false]) { const [a, b, c] = ['leicht', 'mittel', 'schwer'].map(x => fixed(x, { duSolo, solo: !duSolo, mut: 0 })); assert(a.temp > b.temp && b.temp > c.temp); assert.equal(a.rule, 'leicht'); assert.equal(c.level, 'schwer') }
+assert(fixed('leicht', { mate: true, mut: 0 }).temp < fixed('leicht', { mut: 0 }).temp)

@@ -1,4 +1,4 @@
-// Entscheidungen der Bots. „Schwer“ und „Automatisch“ fragen die SkatZero-Netze, die uebrigen Stufen nur die Regeln.
+// Entscheidungen der Bots. Alle Stufen fragen die SkatZero-Netze, „Leicht“ und „Mittel“ gebremst (notes.js). Solange die Netze fehlen, gelten einfache Regeln (rule).
 import { BASE, DECK, PTS, matadors, shuffle, legal, gameValue, isTrump, beats, viewFor, play } from './engine.js'
 import { features } from './features.js'
 import { initKernel, Net } from './net.js'
@@ -129,8 +129,8 @@ async function look(hand, { lead = 0, top = [0, 0, 0], samples = 24, penalty = t
 }
 const at = bid => { const i = TABLE.findIndex(b => b >= Math.max(18, bid)); return i < 0 ? TABLE.length - 1 : i }
 // Hoechstes Gebot. mut: Lena > 0, Otto < 0
-export async function limit(hand, { lead, level, mut = 0, skill = 1, alive }) {
-  if (level === 'leicht' || level === 'mittel' || !ready()) return ruleLimit(hand, level === 'leicht' ? level : 'mittel', mut / 24)
+export async function limit(hand, { lead, level, rule = level, mut = 0, skill = 1, alive }) {
+  if (level === 'leicht' || level === 'mittel' || !ready()) return ruleLimit(hand, rule === 'leicht' ? rule : 'mittel', rule === level ? mut / 24 : 0)
   if (level === 'schwer') mut *= .4
   const o = await outlook(hand, { lead, samples: skill < .5 ? 12 : 24, alive }); if (!o) return 0
   const thr = -5 - mut + (Math.random() - .5) * 24 * (1 - skill); let best = 0
@@ -189,13 +189,13 @@ export async function chooseGame(cards, { lead, level, bid, top, temp = 0 }) {
 
 // ---------- Kontra und Re ----------
 // Schwellen aus test/kontra.mjs: ab hier gewinnt der Alleinspieler hoechstens jedes zweite Mal, beim Re mindestens neun von zehn
-export function wantContra(v, { level, mut = 0 }) {
-  if (level === 'leicht') return false
+export function wantContra(v, { level, rule = level, mut = 0 }) {
+  if (rule === 'leicht') return false
   if (level === 'mittel' || !ready()) return v.contract.k !== 'N' && v.hand.filter(c => isTrump(c, v.contract.k)).length >= (v.contract.k === 'G' ? 2 : 4) && v.hand.filter(c => c[1] === 'A').length >= 2
   return cardValues(v)[0].q > (v.contract.k === 'N' ? 18 : 11) - mut * .15
 }
-export function wantRe(v, { level, mut = 0 }) {
-  if (level === 'leicht') return false
+export function wantRe(v, { level, rule = level, mut = 0 }) {
+  if (rule === 'leicht') return false
   if (level === 'mittel' || !ready()) return v.hand.filter(c => isTrump(c, v.contract.k)).length >= 7
   return cardValues(v)[0].q > 65 - mut * .5
 }
@@ -216,9 +216,9 @@ function gift(v) {
 }
 // Eigenheiten am Tisch, nur bei etwa gleich guten Karten: Otto zieht gern Trumpf, Lena spielt gern hoch aus, Mia geht sparsam mit Augen um
 const HABIT = { otto: (c, k) => isTrump(c, k) ? 4 : 0, lena: (c, k) => !isTrump(c, k) && 'AT'.includes(c[1]) ? 4 : 0, mia: c => PTS[c[1]] < 4 ? 2 : 0 }
-export function chooseCard(v, { level, temp = 0, maxim = true, skill = 1, id }) {
-  if (v.contract.k === 'R') return { card: ramschCard(v, level === 'leicht' ? 4 : level === 'mittel' ? 14 : Math.round(6 + 44 * skill)) }
-  if (level === 'leicht' || level === 'mittel' || !ready()) return { card: ruleCard(v, level === 'leicht' ? level : 'mittel') }
+export function chooseCard(v, { level, rule = level, temp = 0, maxim = true, skill = 1, id }) {
+  if (v.contract.k === 'R') return { card: ramschCard(v, rule === 'leicht' ? 4 : rule === 'mittel' ? 14 : Math.round(6 + 44 * skill)) }
+  if (level === 'leicht' || level === 'mittel' || !ready()) return { card: ruleCard(v, rule === 'leicht' ? rule : 'mittel') }
   let q = cardValues(v); const bad = fatal(v, memory(v)); if (bad.length) q = q.filter(x => !bad.includes(x.card))
   const mx = maxim ? maxims(v) : null; let why = null
   if (mx) { const fit = q.filter(x => mx.cards.includes(x.card)); if (fit.length && q[0].q - fit[0].q <= TRUST[mx.name]) { q = fit; why = mx.name } }

@@ -5,7 +5,7 @@ Skat gegen zwei Bots im Browser. Kein Server, kein Claude, kein Bauschritt: `app
 | Datei | Aufgabe |
 |---|---|
 | `app/engine.js` | Skatregeln ohne Anzeige: Reizen, Bedienen, Stiche, Spielwert, Abrechnung. `viewFor` gibt jedem Spieler nur, was er wissen darf |
-| `app/rules-bot.js` | Bots „Leicht“ und „Mittel“ sowie die Merksätze fürs Gegenspiel |
+| `app/rules-bot.js` | einfache Regel-Bots als Ersatz, solange die Skat-KI fehlt, und die Merksätze fürs Gegenspiel |
 | `app/net.js`, `app/kernel.wasm`, `app/models/` | rechnet die SkatZero-Netze (8 Bit, als Base64-Text zusammen 23 MB) |
 | `app/features.js` | Spiellage in Netz-Eingaben umwandeln |
 | `app/ai.js` | Bot-Entscheidungen auf allen Stufen, Bewertung der Züge des Menschen |
@@ -32,6 +32,10 @@ Nach jeder Änderung in `app/`: `node tools/release.mjs`. Das trägt neue Versio
 Gespeichert als `set.look`. `setLook` tauscht Figurennamen, Farbvariablen und die Zeichner in `art.js` aus; die Plätze `mia`, `otto`, `lena` und ihr Verhalten bleiben gleich. Kartenfarben kommen über die Klassen `sc ss sh sd`, damit „Vierfarbig“ überall wirkt. Ein neues Design braucht eine Datei in `looks/` mit denselben Exporten wie `nachtzug.js`, einen Eintrag in `looks.js` und Teile in `teile.js`. Einzelne SVG und PNG schreibt `node tools/grafik.mjs <ordner>`. Tests in einem Design: `LOOK=nachtzug node test/ui.mjs …`.
 
 „Kanzlerrunde“ ist Satire: `looks/kanzlerfiguren.js` enthält eigene Karikaturen (402 x 540, kein Foto), `looks/kanzlerrunde.js` Raum, Tisch und Karten. Regeln für neue Sprüche: frei erfunden, nie als echtes Zitat, gegen alle drei gleich frech, bei Käpt’n Olaf nur Gedächtnislücken und keine Behauptung einer Straftat. Der Hinweis „Satire“ steht im Designmenü und unter „Über das Spiel“. Der Adler ist ein eigenes Maskottchen, kein amtliches Wappen.
+
+## Feste Stufen
+
+„Leicht“ und „Mittel“ sind die Skat-KI mit fester Bremse (`FIXED` in `notes.js`, Werte für „du allein“/„du im Gegenspiel“), „Schwer“ ist ungebremst. Keine Anpassung an den Spieler. Gemessener Anteil gewonnener 12er-Partien bei Niveau 10/30/50/70/90, je rund 1000 Spiele: Leicht 27/56/74/79/81 %, Mittel 10/29/47/53/58 %, Schwer 2/11/25/34/35 %. Nachmessen: `node test/ziele.mjs messen <sekunden> <startzahl> <datei> 50:leicht 50:mittel 50:schwer`, dann `zeigen`.
 
 ## Notizbuch (versteckt)
 

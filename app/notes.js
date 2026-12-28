@@ -33,6 +33,13 @@ export const opponent = (lv, solo, mut) => ({ level: 'auto', skill: clamp(lv / 1
 // Dein Partner im Gegenspiel spielt immer etwas besser als der Alleinspieler. Bei Anfaengern deutlich besser, damit zusammen etwas geht
 export const partner = lv => Math.min(100, lv + 12 + Math.max(0, 50 - lv) * .9)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
+// Feste Stufen: Staerke der Gegner [wenn du allein spielst, wenn du im Gegenspiel bist], ohne Anpassung. Gemessen mit test/ziele.mjs. „Schwer“ ist ungebremst
+export const FIXED = { leicht: [14, 6], mittel: [50, 36] }
+// Ein Gegner auf fester Stufe. duSolo: spielst du allein, solo: spielt er allein, mate: ist er dein Partner. rule: Ersatzregeln, solange die Skat-KI fehlt
+export function fixed(stufe, { duSolo, solo, mate, mut }) {
+  if (!FIXED[stufe]) return { level: stufe, mut, skill: 1, temp: 0 }
+  const lv = FIXED[stufe][duSolo ? 0 : 1]; return { ...opponent(mate ? partner(lv) : lv, solo, mut), rule: stufe }
+}
 // Geschaetztes Niveau. Startet bei 60 und zaehlt nach und nach nur noch, was wirklich gespielt wurde
 export function niveau(s, role) {
   if (!role) return Math.round((niveau(s, 'solo') + niveau(s, 'def')) / 2)
