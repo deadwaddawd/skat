@@ -32,7 +32,7 @@ Nach jeder Änderung in `app/`: `node tools/release.mjs`. Das trägt neue Versio
 
 Turnier zu viert, 1.500 Chips, Blinds steigen alle 8, 12 oder 20 Hände. Eigener Speicherplatz `stammtisch.poker`. `main.js` kennt nur die Ansicht `poker` und reicht Knöpfe über `P.DO`, `P.click` und `P.input` weiter. Die drei Figuren sind nur Aussehen, alle spielen gleich (Charaktere kommen später). Bots bekommen das ganze Spielobjekt, lesen aber keine fremden Karten (`poker/test/bot.test.mjs` prüft das).
 
-Stufen: eine Zahl `x` in `stufen.js`, 0 = volle Stärke, 0,5 Mittel, 1 Leicht. „Automatisch“ rechnet `x` aus dem Schnitt, den deine Entscheidungen verschenken (`bot.loss`), plus Schwung aus den letzten Plätzen, und ändert sich nur zwischen Turnieren. Nachmessen: `node poker/test/stufen.mjs <sek> <startzahl> '{"noise":0.8}' auto`. Messwerte und Bot-Vergleiche: `poker/README.md`. Im Handy: `node test/poker-ui.mjs <breite> <hoehe> <ordner> [sek]`, `TEMPO=0` spielt sofort.
+Stufen: eine Zahl `x` in `stufen.js`, 0 = volle Stärke, 0,5 Mittel, 1 Leicht. „Automatisch“ rechnet `x` aus dem Schnitt, den deine Entscheidungen verschenken (`bot.loss`), plus Schwung aus den letzten Plätzen, und ändert sich nur zwischen Turnieren. Vor dem ersten Turnier auf „Automatisch“ steht eine Einspielrunde (`t.warm`): 12 Hände, feste Blinds, Chips werden aufgefüllt, zählt nicht für die Statistik. Wer schon 25 Entscheidungen gespielt hat, gilt als bekannt (`S.known`). Nachmessen: `node poker/test/stufen.mjs <sek> <startzahl> '{"noise":0.8}' auto`. Messwerte und Bot-Vergleiche: `poker/README.md`. Im Handy: `node test/poker-ui.mjs <breite> <hoehe> <ordner> [sek]`, `TEMPO=0` spielt sofort.
 
 ## Designs
 
@@ -65,3 +65,7 @@ Bis zu 100 Spiele unter `stammtisch.log`. `ui.past` ist ein geöffnetes altes Sp
 ## Testmodus
 
 „Über das Spiel“, dreimal auf eine freie Fläche tippen, Code GIG. Tipps und Autopilot auf wählbarem Niveau, Tempo bis „Sofort“ (`pace`), Gegner auf Wunsch fest. Solche Spiele zählen nur mit, wenn „Spiele zählen mit“ an ist. Testlauf (`testlauf.js`, `sim.js`): bis zu vier Worker spielen eine oder drei Minuten ohne Anzeige, das Ergebnis ist ein Zahlencode mit allen Spielen. Lesen: `node tools/testlauf.mjs <code oder datei> [spielnummer]`. Ändert sich am Aufbau etwas, `VERSION` erhöhen. Der Code zum Öffnen steht im Quelltext und ist kein Schutz. Test: `test/dev.mjs`.
+
+## Gemerkt, noch nicht umsetzen
+
+- Startseite: mehr Platz schaffen, indem Knöpfe zu Icons oben rechts neben dem Schild werden. Reihenfolge von links: Begriffe, Statistik, Einstellungen (Einstellungen ganz außen, am wichtigsten). Hausregeln, Design und Bedienung sind dabei nicht erwähnt.

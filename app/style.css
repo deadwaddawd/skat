@@ -222,9 +222,9 @@ table{border-collapse:collapse;width:100%;font:400 1.3rem/1 var(--fh);font-varia
 .pown{position:absolute;left:12px;top:8px;display:grid;gap:5px;z-index:2}
 #poker[data-land="1"] .pown{left:0;top:auto;bottom:-4px;display:flex}
 #poker[data-land="1"] .prow{flex-direction:row}#poker[data-land="1"] .s2 .prow{top:calc(31px*var(--u));width:calc(330px*var(--u));justify-content:space-between}#poker[data-land="1"] .s2 .pbet{margin-left:auto}
-#poker[data-land="1"] .s2 .prow:has(.auf){flex-direction:row-reverse}#poker[data-land="1"] #praise{padding:4px 12px 8px;gap:1px}#poker[data-land="1"] #einsatz{height:32px}#poker[data-land="1"] .pset button{min-height:42px}
+#poker[data-land="1"] .s2 .prow:has(.auf){flex-direction:row-reverse}#poker[data-land="1"] #praise{padding:4px 12px 8px;gap:1px}#poker[data-land="1"] #einsatz{height:28px}#poker[data-land="1"] #praise .row2 button{height:30px}#poker[data-land="1"] .pset button{min-height:42px}
 #phelp{text-align:center}#phelp .pap{display:inline-block;padding:4px 12px;font-weight:600;border-radius:9px;max-width:100%}
-#pbar{display:grid;gap:9px;align-items:end}#pbar .btn small{display:block;font-weight:600;font-size:.95rem}#pbar .btn{padding:0 4px;min-height:56px;align-content:center;line-height:1}#pbar .btn.m{font-size:1.1rem}.seg [data-plv]{font-size:.95rem;padding:2px 0}
+#pbar{display:grid;gap:9px;align-items:end}#pbar .btn small{display:block;font-weight:600;font-size:.95rem}#pbar .btn{padding:0 4px;min-height:56px;align-content:center;line-height:1}#pbar .btn.m{font-size:1.1rem}.seg [data-plv]{flex:1 1 auto;font-size:.95rem;padding:2px 0}
 #praise{background:#1b100af2;color:#fff3da;border-radius:14px;padding:8px 12px 11px;display:grid;gap:5px}#praise .row2 b{font:700 1.25rem/1.1 "Barlow Semi Condensed",sans-serif}#praise .row2 small{margin-left:auto;opacity:.85}#praise .row2 button{width:44px;height:36px;margin-right:-8px}
 #einsatz{-webkit-appearance:none;appearance:none;width:100%;height:36px;background:none;margin:0;touch-action:none}
 #einsatz::-webkit-slider-runnable-track{height:8px;border-radius:5px;background:linear-gradient(90deg,var(--a) var(--p),#6b5038 var(--p))}#einsatz::-moz-range-track{height:8px;border-radius:5px;background:linear-gradient(90deg,var(--a) var(--p),#6b5038 var(--p))}
@@ -232,6 +232,7 @@ table{border-collapse:collapse;width:100%;font:400 1.3rem/1 var(--fh);font-varia
 .pset{display:grid;grid-template-columns:1fr 1fr 1fr 1.35fr;gap:7px}.pset button{min-height:44px;border:2px solid var(--a);border-radius:10px;font-weight:700;line-height:1.05}.pset .on{background:var(--a);color:#2c1a05}
 .pres{padding:9px 14px 11px;text-align:center}.pres h2{font-size:1.45rem}.pres p{font-weight:600;line-height:1.2;margin-top:3px}
 .prang>div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1.5px solid #d8c69c}.prang span{display:flex;gap:7px}.prang i{font-style:normal;font-weight:700;min-width:1.7em;text-align:right}
+.pwarm{background:#f1e0b8;border-radius:10px;padding:9px 12px;line-height:1.25}
 .pend div{max-width:130px}.pend+.board td{font-size:1.25rem}
 @media (orientation:landscape) and (max-height:560px){.pend{display:none}.pres h2{font-size:1.25rem}.pres p{font-size:.95rem}}
 [data-look=gartenlaube] .pset .on{color:#fffaf0}

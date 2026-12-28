@@ -16,14 +16,16 @@ const audit = async n => { (await p.evaluate(() => {
 await p.addInitScript(([look, speed]) => { Element.prototype.requestFullscreen = async () => {}; if (!localStorage.getItem('stammtisch.v1')) localStorage.setItem('stammtisch.v1', JSON.stringify({ v: 1, set: { look }, dev: { on: true, speed, tip: false } })) }, [process.env.LOOK || 'kanzlerrunde', +(process.env.TEMPO ?? 10)])
 await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(500); await p.screenshot({ path: out + '/start.png' })
 await p.click('[data-do=poker]'); await p.waitForTimeout(200); await p.screenshot({ path: out + '/einstellung.png' }); await p.click('#sheet [data-plen="8"]'); await p.click('[data-do=prank]'); await p.screenshot({ path: out + '/rang.png' }); await p.click('#sheet [data-do=close]'); await p.click('[data-do=pnew]')
-const st = () => p.evaluate(() => { const S = stammtisch.poker.state(), g = S.t.g, u = stammtisch.poker.ui; return { sum: g && g.stacks.reduce((a, b) => a + b, 0) + (g.over ? 0 : g.put.reduce((a, b) => a + b, 0)), res: !!u.res, turn: g?.turn, street: g?.street, over: S.t.over, hand: S.t.hand, shown: g?.shown, fold: g?.folded[0], sheet: stammtisch.ui.sheet, put: g?.put[0], st: g?.stacks[0], open: u.open } })
+const st = () => p.evaluate(() => { const S = stammtisch.poker.state(), g = S.t.g, u = stammtisch.poker.ui; return { sum: g && g.stacks.reduce((a, b) => a + b, 0) + (g.over ? 0 : g.put.reduce((a, b) => a + b, 0)), res: !!u.res, turn: g?.turn, street: g?.street, over: S.t.over, warm: S.t.warm, won: S.stats.n, known: S.known, hand: S.t.hand, shown: g?.shown, fold: g?.folded[0], sheet: stammtisch.ui.sheet, put: g?.put[0], st: g?.stacks[0], open: u.open } })
 // Zurueck-Geste: erst Menue, dann wieder Spiel; die App bleibt offen
 await p.waitForTimeout(300); await p.goBack(); await p.waitForTimeout(150); if ((await st()).sheet !== 'pmenu') errs.push('Zurueck oeffnet kein Menue'); await p.screenshot({ path: out + '/menue.png' }); await p.goBack(); await p.waitForTimeout(150); if ((await st()).sheet) errs.push('Zurueck schliesst Menue nicht')
-const t0 = Date.now(); let turned = 0, again = 0, tours = 0, hands = 0, acts = 0
+const t0 = Date.now(); let turned = 0, again = 0, tours = 0, warms = 0, hands = 0, acts = 0
 while (Date.now() - t0 < sec * 1000) {
-  const s = await st(); if (s.sum && s.sum !== 6000) { errs.push('Chips ' + s.sum); break }
+  const s = await st(); if (s.sum && !s.warm && s.sum !== 6000) { errs.push('Chips ' + s.sum); break }
+  if (s.warm && s.hand > 12) errs.push('Einspielen zu lang')
+  if (s.sheet === 'pready') { warms++; if (!s.known || s.won) errs.push('Einspielen falsch gezaehlt'); await p.waitForTimeout(100); await p.screenshot({ path: out + '/bereit.png' }); await p.click('#sheet [data-do=pstart]'); if ((await st()).warm) errs.push('kein Turnier nach dem Einspielen'); continue }
   if (s.sheet === 'pend') { tours++; hands += s.hand; await p.waitForTimeout(100); await p.screenshot({ path: out + '/ende' + tours + '.png' }); if (tours === 1) { await p.click('#sheet [data-do=home]'); await p.reload(); await p.waitForTimeout(400); await p.click('[data-do=poker]'); await p.click('[data-do=pnew]') } else await p.click('#sheet [data-do=pstart]'); continue }
-  if (await p.$('#pbar [data-do=pnext]')) { await shot(s.shown ? (s.fold ? 'zeigen-ohne' : 'zeigen') : 'ergebnis', 3); await p.click('#pbar [data-do=pnext]', { timeout: 800 }).catch(() => {}); continue }
+  if (await p.$('#pbar [data-do=pnext]')) { if (s.warm) await shot('warm-ergebnis'); await shot(s.shown ? (s.fold ? 'zeigen-ohne' : 'zeigen') : 'ergebnis', 3); await p.click('#pbar [data-do=pnext]', { timeout: 800 }).catch(() => {}); continue }
   if (await p.$('#pbar [data-do=pfold],#pbar [data-do=pcall],#praise')) {
     acts++; await shot('zug' + s.street, 2)
     if (!turned && s.street === 1) { turned = 1; await p.setViewportSize({ width: h, height: w }); await shot('gedreht'); await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150) }
@@ -34,4 +36,4 @@ while (Date.now() - t0 < sec * 1000) {
   if (s.fold && await p.$('#pbar [data-do=pfast]')) await shot('raus'); if (s.open && !s.res) await shot('allin', 2)
   await p.waitForTimeout(30)
 }
-console.log(w + 'x' + h, process.env.LOOK || '', 'Turniere', tours, 'Haende', hands, 'Zuege', acts, 'Fehler', [...new Set(errs)]); await b.close(); srv.close()
+console.log(w + 'x' + h, process.env.LOOK || '', 'Eingespielt', warms, 'Turniere', tours, 'Haende', hands, 'Zuege', acts, 'Fehler', [...new Set(errs)]); await b.close(); srv.close()
