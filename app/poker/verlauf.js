@@ -2,7 +2,7 @@
 import { start, act, legal, pot, live } from './engine.js'
 import { rate, kind } from './hand.js'
 import { makeBot } from './bot.js'
-import { JUDGE, urteil } from './stufen.js'
+import { JUDGE, NUR, urteil } from './stufen.js'
 
 // ---------- Haende ----------
 export const MAX = 200, TOURS = 60
@@ -10,7 +10,7 @@ const URTEIL = 2 // hochzaehlen, wenn sich die Bewertung aendert: dann werden ge
 export const freshLog = () => ({ v: 1, j: URTEIL, hands: [], tours: [] })
 export function cleanLog(r) { const ok = a => Array.isArray(a) ? a : []; return { v: 1, j: URTEIL, hands: ok(r?.hands).filter(h => { try { if (r.j !== URTEIL) h.v = null; return !!replay(h).over } catch (e) { return false } }).slice(-MAX), tours: ok(r?.tours).filter(t => Number.isFinite(t?.id) && Number.isFinite(t.n)).slice(-TOURS) } }
 // Eine Hand kurz gefasst: Stapel, Karten und Zuege reichen, um sie nachzuspielen. bk ist das Buch der Bots in diesem Moment
-export const record = (t, g, nr) => ({ d: Date.now(), t: t.id, h: nr, w: t.warm ? 1 : 0, s: t.before.slice(), b: g.button, sb: g.sb, an: g.ante, c: g.deck.slice(0, 2 * g.n + 5), a: g.hist.flat().filter(e => e.a !== 'sb' && e.a !== 'bb').map(e => e.a === 'fold' ? 'f' : e.a === 'raise' ? e.to : 'c'), bk: Array.from(t.book, q => q ? q.map(z => z.map(x => Math.round(x * 100) / 100)) : null), net: g.won[0] - g.put[0], v: null })
+export const record = (t, g, nr) => ({ d: Date.now(), t: t.id, h: nr, w: t.warm ? 1 : 0, ...(t.m === 'push' ? { m: 'push' } : {}), s: t.before.slice(), b: g.button, sb: g.sb, an: g.ante, c: g.deck.slice(0, 2 * g.n + 5), a: g.hist.flat().filter(e => e.a !== 'sb' && e.a !== 'bb').map(e => e.a === 'fold' ? 'f' : e.a === 'raise' ? e.to : 'c'), bk: Array.from(t.book, q => q ? q.map(z => z.map(x => Math.round(x * 100) / 100)) : null), net: g.won[0] - g.put[0], v: null })
 export function replay(r, on) {
   const g = start({ stacks: r.s, button: r.b, sb: r.sb, ante: r.an, deck: r.c })
   for (const x of r.a) { if (g.over) break; const m = x === 'f' ? ['fold'] : x === 'c' ? ['call'] : ['raise', x]; on?.(g, m); act(g, ...m) }
@@ -21,7 +21,7 @@ export function replay(r, on) {
 // loss: verschenkter Anteil am Topf gegenueber dem besten Zug. Unter GUT gilt als gut, so klein ist auch die Messungenauigkeit (poker/test/urteil.mjs)
 export const GUT = .05, grade = l => l < GUT ? 0 : l < .12 ? 1 : l < .25 ? 2 : 3, GRADE = ['gut', 'ungenau', 'Fehler', 'teuer']
 export function analyse(r, opt = {}) {
-  const J = makeBot({ ...JUDGE, samples: 1200, ...opt, book: r.bk.map(q => q && q.map(z => z.slice())) }), out = []
+  const J = makeBot({ ...(r.m === 'push' ? NUR : JUDGE), samples: 1200, ...opt, book: r.bk.map(q => q && q.map(z => z.slice())) }), out = []
   replay(r, (g, m) => { if (g.turn) return
     const l = legal(g, 0), { loss, win, eq } = urteil(J, g, 0, m)
     const d = { st: g.street, a: m[0], to: m[1] ?? 0, b: win.a, bt: win.to ?? 0, loss: Math.round(loss * 1000) / 1000, eq: eq === undefined ? null : Math.round(eq * 100), cost: l.cost, pot: pot(g), max: g.stacks[0] + g.paid[0], bet: g.bet, n: live(g) - 1, up: g.raises ? 1 : 0 }; out.push(d) })

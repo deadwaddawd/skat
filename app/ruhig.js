@@ -31,7 +31,7 @@ export const stufe = (h, a, b, c) => h <= 660 ? a + (b - a) * Math.max(0, (h - 5
 
 // ---------- Plaetze ----------
 // Gegner im Uhrzeigersinn, von links unten nach rechts unten: L und R sind die Seiten, T die obere Kante
-const HOCH = { 2: 'L R', 3: 'L T R', 4: 'L t1 t2 R', 5: 'L2 L1 T R1 R2', 6: 'L2 L1 t1 t2 R1 R2' }
+const HOCH = { 1: 'T', 2: 'L R', 3: 'L T R', 4: 'L t1 t2 R', 5: 'L2 L1 T R1 R2', 6: 'L2 L1 t1 t2 R1 R2' }
 export const plaetze = n => HOCH[n].split(' ')
 const START = { L: [2, 48], R: [98, 48], T: [50, 0], t1: [27, 0], t2: [73, 0], L1: [2, 29], R1: [98, 29], L2: [2, 66], R2: [98, 66] }
 // Tisch der Startseite: Schilder und zwei Karten
@@ -83,7 +83,8 @@ export function pokerMasse(L, n, hoch, blatt, offen) {
   if (land) {
     const y = 48 + F.st + ex * .1, th = Math.min(420, 222 + ex * .5), bot = 20 + sb * .4, bar = blatt ? h - hoch / u : h - bot - hoch / u
     const oben = viele ? (n === 5 ? [250, 400, 550] : [235, 345, 455, 565]) : n === 4 ? [270, 530] : n === 3 ? [270] : []
-    setz(viele ? 138 : 136, y + (viele ? 78 : 64), [226, y + 76], viele ? 138 : 232, y + (viele ? 133 : 74), viele ? 30 : 40); oben.forEach((x, i) => setz(x, y, [x + (x > 400 ? -76 : 76), y + 17], viele ? x : x + (x > 400 ? -52 : 52), y + 62, 34)); setz(664, y + (viele ? 78 : 64), [574, y + 76], viele ? 664 : 568, y + (viele ? 133 : 74), viele ? 30 : 40)
+    if (n === 1) setz(400, y, [300, y + 17], 500, y + 40, 40); else {
+    setz(viele ? 138 : 136, y + (viele ? 78 : 64), [226, y + 76], viele ? 138 : 232, y + (viele ? 133 : 74), viele ? 30 : 40); oben.forEach((x, i) => setz(x, y, [x + (x > 400 ? -76 : 76), y + 17], viele ? x : x + (x > 400 ? -52 : 52), y + 62, 34)); setz(664, y + (viele ? 78 : 64), [574, y + 76], viele ? 664 : 568, y + (viele ? 133 : 74), viele ? 30 : 40) }
     const bw = 58, by = Math.min(y + (viele ? 128 : 142) + ex * .2, (blatt ? bar : h) - 8 - bw * .71), bx = viele ? 460 : 400
     return { ...F, land, sitz, bw: bw * u, brett: [X(bx), Y(by)], topf: viele ? [X(240), Y(y + 116)] : [X(400), Y(by - bw * .71 - 17)], stufe: viele ? (offen.length ? 0 : 1) : by - bw * .71 - 30 - y > 34 ? 1 : 0, hw: 88 * u, hand: [X(146), Y(h - 106 - sb * .4)], eigen: blatt ? null : [X(334), Y(h - 54 - sb * .4)], ebet: viele ? [X(268), Y(y + 151)] : [X(160), Y(y + 126)], plus: viele ? [X(268), Y(y + 158)] : [X(160), Y(y + 126)],
       tisch: { x: X(116), y: Y(y), w: Y(568), h: Y(th), r: Y(48) }, bar: blatt ? `left:${X(250)}px;right:${W - X(780)}px;bottom:0;padding-bottom:${Y(14 + sb * .6)}px` : `left:${X(436)}px;right:${W - X(764)}px;bottom:${Y(bot)}px` }

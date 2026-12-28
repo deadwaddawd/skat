@@ -296,3 +296,5 @@ table{border-collapse:collapse;width:100%;font:400 1.3rem/1 var(--fh);font-varia
 .zahl{font-weight:600;padding:12px 4px;margin:-12px -4px;position:relative}
 .elo b{flex:none}#word .pap{max-height:100%;overflow-y:auto}.wide .haende{column-gap:28px}@media (orientation:landscape){#word:has(p+p+p) .pap{width:min(100%,46rem);gap:6px}}
 #pbar,#pbar *{transition:none!important} /* die Hoehe der Leiste wird gleich nach dem Einsetzen gemessen */
+
+.modi{display:grid;gap:8px}.modi button{display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:12px;border:1.5px solid currentColor}.modi small{opacity:.85}.modi .on{outline:3px solid currentColor}

@@ -795,7 +795,7 @@ const DO = {
   ...P.DO, skat: () => spielwahl('skat'), poker: () => spielwahl('poker'), menu: () => { ui.sheet = ui.view === 'poker' ? 'pmenu' : 'menu' }, hilfe: () => { ui.sheet = ui.view === 'poker' ? 'philfe' : 'hilfe' }, score: () => { ui.sheet = 'score' }, how: () => { ui.sheet = 'how' }, about: () => { ui.sheet = 'about'; fresher() }, version: () => { ui.sheet = 'version' }, update: () => { update() }, rules: () => { ui.sheet = 'rules' }, prefs: () => { ui.sheet = 'prefs' }, words: () => { ui.sheet = 'words' }, kontra: myContra, dev: () => { ui.sheet = 'dev' }, lauf: () => { ui.copied = ''; ui.sheet = 'lauf' }, laufstart: () => { testRun() }, laufstop: stopRun, laufcopy: () => { copyRun() }, devoff: () => { S.dev = fresh().dev; ui.tip = null; save(); aussehen(); DO.close() }, unlock: () => { ui.wrong = $('#code').value.trim().toUpperCase() !== 'GIG'; if (!ui.wrong) { S.dev.on = true; save(); ui.sheet = 'dev' } }, re: () => myRe(true), nore: () => myRe(false), coach: () => { coach() }, history: () => { ui.past = null; ui.sheet = 'history' }, last: () => { ui.sheet = 'last' },
   hands: () => { ui.sheet = 'hands' }, result: () => { ui.sheet = ui.past ? 'past' : 'result' }, full: () => { full(); ui.sheet = null },
   close: () => { if (ui.sheet === 're') return myRe(false); if (['looks', 'symbol'].includes(ui.sheet) && ui.zu === 'prefs') { ui.sheet = 'prefs'; return } ui.past = null; ui.sheet = ui.view === 'table' && G()?.phase === 'done' ? (M().over ? 'final' : 'result') : null },
-  home: () => { P.stop(); run++; ui.view = 'start'; ui.sheet = null; ui.say = {}; ui.think = null; ui.hold = null; clearCards(); if (M()?.over) S.match = null; save(); schlaf() },
+  home: () => { P.verlassen(); P.stop(); run++; ui.view = 'start'; ui.sheet = null; ui.say = {}; ui.think = null; ui.hold = null; clearCards(); if (M()?.over) S.match = null; save(); schlaf() },
   new: () => { if (M() && !M().over) ui.sheet = 'quit'; else begin(newMatch) }, fresh: () => begin(newMatch), resume: () => begin(() => { ui.deal = true; go() }),
   symbol: () => { ui.linkda = ''; ui.zu = ui.sheet; ui.sheet = 'symbol' },
   symlink: async () => { const l = link(S.set); try { await navigator.clipboard.writeText(l); ui.linkda = 'Link kopiert.' } catch (e) { ui.linkda = `Bitte von Hand kopieren:<br><span class="lnkt">${alsText(l)}</span>` } if (ui.sheet === 'symbol') draw() },
@@ -840,7 +840,7 @@ app.addEventListener('click', e => {
     if (M() && !M().over) { ui.sheet = 'locked'; return draw() }
     const kb = Object.keys(FIG).find(f => !S.opp.includes(f)); if (d.swap === kb) S.opp = [S.opp[1], kb]; else S.opp = S.opp.map(o => o === d.swap ? kb : o); save(); return draw()
   }
-  if (e.target.id === 'sheet') { if (['menu', 'score', 'stats', 'notes', 'looks', 'how', 'about', 'rules', 'prefs', 'words', 'history', 'past', 'dev', 'code', 'last', 'quit', 'locked', 'pwarm', 'pquit', 'version', 'plog', 'ptour', 'pana', 'pelo', 'pnotes', 'pmenu', 'prank', 'phow', 'hilfe', 'philfe'].includes(ui.sheet)) { DO.close(); draw() } return }
+  if (e.target.id === 'sheet') { if (['menu', 'score', 'stats', 'notes', 'looks', 'how', 'about', 'rules', 'prefs', 'words', 'history', 'past', 'dev', 'code', 'last', 'quit', 'locked', 'pwarm', 'pquit', 'version', 'plog', 'ptour', 'pana', 'pelo', 'pmodi', 'pnotes', 'pmenu', 'prank', 'phow', 'hilfe', 'philfe'].includes(ui.sheet)) { DO.close(); draw() } return }
   if (!e.target.closest('#start, #sheet, #pbar')) { skip?.(); P.tap() }
 })
 SHEETS.locked = () => `<div class="pane dark"><h2>Erst fertig spielen</h2><div>In der laufenden Partie bleiben die Plätze besetzt. Mit „Neue Partie“ kannst du danach tauschen.</div>${btn('close', 'Alles klar', 'm')}</div>`
@@ -860,7 +860,7 @@ brain.onchange = () => {
 }
 
 Object.assign(SHEETS, P.SHEETS)
-P.init({ L: () => L, ruhig, calm: still, view: () => ui.view, pace, draw: () => draw(), sheet: k => { ui.sheet = k }, enter: () => { enter(); ui.sheet = null; ui.view = 'poker' } })
+P.init({ L: () => L, ruhig, calm: still, view: () => ui.view, pace, draw: () => draw(), sheet: k => { ui.sheet = k }, offen: () => ui.sheet, enter: () => { enter(); ui.sheet = null; ui.view = 'poker' } })
 function boot(hot) {
   const alt = hot?.S || load(); restore(alt); if (alt?.v === 1 && alt.set && !('neu' in alt.set)) S.set.neu = true // einmaliger Hinweis fuer alle, die das alte Aussehen kennen
   if (!['skat', 'poker'].includes(S.set.spiel)) { S.set.spiel = P.running() && !(M() && !M().over) ? 'poker' : 'skat'; save() }

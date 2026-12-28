@@ -1,0 +1,32 @@
+// Alle Spielarten beim Poker durchspielen, Abbrechen ohne Punktverlust. node test/modi.mjs <breite> <hoehe> <ordner> [spielarten]
+import { stand } from './stand.mjs'; import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'), [w, h, out] = [+process.argv[2], +process.argv[3], process.argv[4]], LISTE = (process.argv[5] || 'duell,kopf,push,auf,frei').split(','), root = new URL('../app/', import.meta.url).pathname; fs.mkdirSync(out, { recursive: true })
+const T = { js: 'text/javascript', html: 'text/html', css: 'text/css', woff2: 'font/woff2' }, srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end() } r.writeHead(200, { 'content-type': T[f.split('.').pop()] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r) }).listen(0)
+const b = await chromium.launch(), errs = [], ok = (t, x) => x || errs.push(t)
+await Promise.all(LISTE.map(async m => {
+  const p = await (await b.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage(), shot = n => p.screenshot({ path: `${out}/${m}-${n}-${w}.png` }); p.on('pageerror', e => errs.push(m + ' ' + e))
+  await p.addInitScript(s => { Element.prototype.requestFullscreen = async () => {}; if (!localStorage.getItem('stammtisch.v1')) { localStorage.setItem('stammtisch.v1', s); localStorage.setItem('stammtisch.poker', JSON.stringify({ v: 1, known: true, set: { level: 'mittel', len: 8, foes: 4 } })) } }, JSON.stringify({ v: 1, set: { neu: false, spiel: 'poker' }, dev: { on: true, look: process.env.LOOK || '', speed: 3, tip: false } }))
+  await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(500); await p.click('[data-do=pmodi]'); await p.click(`[data-pmodus=${m}]`); await p.waitForTimeout(250); await shot('wahl'); await p.click('#sheet [data-do=close]'); await p.waitForTimeout(200); await shot('start'); await p.click('[data-do=pnew]')
+  const st = () => p.evaluate(() => { const S = stammtisch.poker.state(), t = S.t, g = t?.g; return { n: t.stacks.length, s: t.stacks, sum: g && g.stacks.reduce((a, b) => a + b, 0) + (g.over ? 0 : g.put.reduce((a, b) => a + b, 0)), turn: g?.turn, over: t.over, hand: t.hand, ko: t.ko, pl: t.pl, rank: t.rank, bil: t.bilanz, elo: S.elo.n, r: S.elo.r, won: S.stats.n, sheet: stammtisch.ui.sheet, post: g?.hist.slice(1).flat().length, sb: g?.sb } }), t0 = Date.now(), a = await st()
+  ok(m + ' Plaetze', a.n === (m === 'duell' ? 2 : 5)); const soll = a.sum; let bild = 0, ergebnis = 0
+  while (Date.now() - t0 < 80000) {
+    const s = await st(); if (s.sheet === 'pend') break; if (m === 'frei' && s.hand >= 14) break
+    if (m !== 'frei' && s.sum !== soll) { errs.push(m + ' Chips ' + s.sum); break } if (m === 'push' && s.post) errs.push('Einsatz nach dem Flop')
+    if (await p.$('#pbar [data-do=pnext]')) { if (ergebnis++ < 2) { await p.waitForTimeout(200); await shot('ergebnis' + ergebnis) } await p.click('#pbar [data-do=pnext]', { timeout: 500 }).catch(() => {}); continue }
+    if (await p.$('#pbar [data-do=pcall]')) { if (bild++ < 2) { await p.waitForTimeout(300); await shot('zug' + bild) } if (m !== 'push' && Date.now() - t0 > 40000 && await p.$('#pbar [data-do=praise]')) { for (const q of ['[data-do=praise]', '[data-pre=all]', '[data-do=pgo]', '[data-do=pgo]']) await p.click('#pbar ' + q, { timeout: 300 }).catch(() => {}); continue } const f = m === 'push' && Math.random() < .5 && await p.$('#pbar [data-do=pfold]'); await (f || await p.$('#pbar [data-do=pcall]'))?.click({ timeout: 500 }).catch(() => {}); continue }
+    if (await p.$('#pbar [data-do=pfast]')) await p.click('#pbar [data-do=pfast]', { timeout: 400 }).catch(() => {}); await p.waitForTimeout(25)
+  }
+  const e = await st(); await p.waitForTimeout(300); await shot('ende'); ok(m + ' zaehlt nicht', e.elo === 0 && e.won === 0)
+  if (m !== 'frei') { ok(m + ' zu Ende', e.sheet === 'pend'); ok(m + ' Plaetze eindeutig', new Set(e.rank).size === e.n) } else { ok('frei laeuft', !e.over && e.hand >= 14); ok('Bilanz', Number.isFinite(e.bil)) }
+  if (m === 'kopf') { ok('Punkte', e.ko.reduce((x, y) => x + y, 0) >= e.n - 1 && new Set(e.pl).size === e.n) }
+  console.log(w, m, 'Haende', e.hand, 'Punkte', String(e.ko), 'Plaetze', String(e.pl || e.rank), 'Bilanz', e.bil, Math.round((Date.now() - t0) / 1000) + ' s')
+  // Gewertetes Turnier abbrechen: Punkte bleiben. Danach ein Stand aus Version 18 mit Abzug: Der kommt zurueck
+  if (m === 'duell') {
+    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('stammtisch.poker')); S.set.modus = 'turnier'; S.t = null; localStorage.setItem('stammtisch.poker', JSON.stringify(S)) }); await p.reload(); await p.waitForTimeout(400); await p.click('[data-do=pnew]')
+    for (let i = 0; i < 400 && (await st()).hand < 2; i++) { const x = await p.$('#pbar [data-do=pnext]') || await p.$('#pbar [data-do=pfold]') || await p.$('#pbar [data-do=pcall]'); await x?.click({ timeout: 400 }).catch(() => {}); await p.waitForTimeout(40) }
+    await p.click('[data-do=menu]'); await p.click('#sheet [data-do=home]'); await p.click('[data-do=pnew]'); ok('Hinweis', /Punkte verlierst du keine/.test(await p.innerText('#sheet'))); await p.waitForTimeout(400); await shot('neu'); await p.click('#sheet [data-do=pstart]'); const z = await st(); ok('Abbruch kostet nichts', z.r === 900 && z.elo === 0)
+    await p.evaluate(() => { const S = JSON.parse(localStorage.getItem('stammtisch.poker')); S.t = null; S.elo = { r: 850, b: 0, p: [9000, 0, 6400], n: 3, h: [{ d: 1, r: 920, v: 20 }, { d: 2, r: 860, v: -60 }, { d: 3, r: 850, v: -10 }] }; localStorage.setItem('stammtisch.poker', JSON.stringify(S)); localStorage.setItem('stammtisch.poker.log', JSON.stringify({ v: 1, j: 2, hands: [], tours: [{ id: 5, d: 2, n: 4, len: 12, lv: 'auto', r: 3, h: 5, e: -60, ab: 1 }] })) }); await p.reload(); await p.waitForTimeout(400)
+    for (let i = 0; i < 2; i++) { const q = await p.evaluate(() => stammtisch.poker.state().elo); ok('Abzug zurueck', q.r === 910 && q.n === 2 && q.h.length === 2 && q.h[1].r === 910); await p.reload(); await p.waitForTimeout(400) }
+  }
+}))
+console.log(w + 'x' + h, 'Spielarten, Fehler', [...new Set(errs)]); await b.close(); srv.close()

@@ -27,3 +27,5 @@ export function urteil(J, g, p, [a, to]) {
   return { win, eq, loss: mild({ st: g.street, a, b: win.a, cost: legal(g, p).cost, pot: pot(g), eq: 100 * (eq ?? 0), n: live(g) - 1, loss: roh, up: g.raises }, g.bb) }
 }
 export const JUDGE = { noise: 0, dreist: [.3, .6, .8], limp: .75 } // bewertet deine Zuege, ohne Aufschlag
+// „Alles oder nichts“: hier ist jeder Zug der ganze Stapel, der Aufschlag gegen grosse Einsaetze entfaellt
+export const NUR = { noise: 0, nur: true, stake: 0, cold: 0, blur: .04 }, nurOptions = x => ({ ...NUR, noise: .08 + 6 * x })

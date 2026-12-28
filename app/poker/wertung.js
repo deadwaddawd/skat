@@ -18,6 +18,11 @@ export function sauber(e) {
   const z = Number.isFinite; if (!(e && z(e.r) && z(e.b) && Array.isArray(e.p) && e.p.length === 3 && e.p.every(z) && e.p[0] > 0 && e.p[2] > 0 && z(e.n))) return neu()
   return { r: e.r, b: e.b, p: e.p, n: e.n | 0, h: (Array.isArray(e.h) ? e.h : []).filter(x => z(x?.d) && z(x.r) && z(x.v)).slice(-60) }
 }
+// Abgebrochene Turniere (ab) wieder herausnehmen: Der Abzug kommt zurueck, die Kurve rueckt nach
+export function ohneAbbruch(e, tours) {
+  let s = e; for (const t of tours) if (t.ab && Number.isFinite(t.e)) { const i = s.h.findIndex(x => x.v === t.e); if (i < 0) continue; s = { ...s, r: s.r - t.e, n: Math.max(0, s.n - 1), h: s.h.filter((x, k) => k !== i).map((x, k) => k < i ? x : { ...x, r: x.r - t.e }) } }
+  return s
+}
 export const unsicher = e => Math.sqrt(e.p[0])
 export const vorlaeufig = e => unsicher(e) > 75
 // geg: Staerke der Gegner in Punkten, n: wie viele, platz: 1 = gewonnen, verschenkt/zuege: Mittel und Anzahl der eigenen Entscheidungen

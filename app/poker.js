@@ -5,6 +5,7 @@ import { makeBot } from './poker/bot.js'
 import * as L from './poker/stufen.js'
 import * as V from './poker/verlauf.js'
 import * as W from './poker/wertung.js'
+import { MODI, modus, offen, alles, werfer, punkte as kopfPunkte, nachPunkten } from './poker/modi.js'
 import { lesen, zahl as stufe } from './poker/notiz.js'
 import { helpText, five, say as handName } from './poker/worte.js'
 import { who, gast, tischwand, weiter, raum, cardFace, cardName, SYM, label } from './art.js'
@@ -13,18 +14,22 @@ import { namen, gutNamen, tisch, schild, stapel, haeufchen, starttisch, pokerMas
 import { air, keepTime, flights, wandel } from './leben.js'
 import * as sound from './sound.js'
 
-const KEY = 'stammtisch.poker', IDS = [null, 'mia', 'otto', 'lena', 'gast0', 'gast1', 'gast2'], PLACE = ['', 'Erster', 'Zweiter', 'Dritter', 'Vierter', 'Fünfter', 'Sechster', 'Siebter'], CHIPS = 1500, FOES = [3, 4, 5, 6], BLITZ = 4 // Blitz: zwei Gegner, 500 Chips, Blinds steigen alle 4 Haende
+const KEY = 'stammtisch.poker', IDS = [null, 'mia', 'otto', 'lena', 'gast0', 'gast1', 'gast2'], PLACE = ['', 'Erster', 'Zweiter', 'Dritter', 'Vierter', 'Fünfter', 'Sechster', 'Siebter'], CHIPS = 1500, FOES = [3, 4, 5, 6], BLITZ = 4
 const LV = { auto: 'Automatisch', leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' }, LVN = { ...LV, mix: 'Wechselnd' }, LEN = { 4: ['Blitz', 15], 8: ['Kurz', 40], 12: ['Normal', 55], 20: ['Lang', 70] }
 const $ = s => document.querySelector(s), num = x => x.toLocaleString('de-DE'), code = c => SUITS[c & 3].toUpperCase() + RANKS[c >> 2], ruhig = () => C.ruhig(), nameIn = (l, p) => !p ? 'Du' : ruhig() ? l?.[p - 1] || 'Gegner ' + p : p > 3 ? gast(p - 4)[0] : FIG[IDS[p]].name, nameOf = p => nameIn(S.t?.namen, p), zeros = n => Array(n).fill(0), upto = n => [...Array(n).keys()]
 const foes = () => upto(S.t.stacks.length).slice(1), all = () => upto(S.t.stacks.length)
-const fresh = () => ({ v: 1, set: { level: 'auto', len: 12, foes: 3, help: true }, skill: L.freshSkill(), known: false, stats: V.freshStats(), elo: W.neu(), t: null, namen: namen(6) })
-let S = fresh(), C = null, run = 0, skip = null, brain = null, LOG = V.freshLog()
+const fresh = () => ({ v: 1, set: { modus: 'turnier', level: 'auto', len: 12, foes: 3, help: true }, skill: L.freshSkill(), known: false, stats: V.freshStats(), elo: W.neu(), t: null, namen: namen(6) })
+let S = fresh(), C = null, run = 0, skip = null, probe = false, brain = null, LOG = V.freshLog()
 const blank = () => ({ raise: null, sure: false, say: {}, mood: {}, fast: false, show: 0, from: 9, hold: null, think: null, open: false, res: null, note: '', page: 0, vor: null, news: [] })
 export const ui = blank()
 export const state = () => S
 export const log = () => LOG
+export const verlassen = () => { probe = false }
 export const played = () => LOG.hands.some(h => h.t === S.t?.id)
-const blitz = () => S.set.len === BLITZ, startChips = () => blitz() ? 500 : CHIPS
+const spielart = () => MODI[S.set.modus], gegner = () => spielart().foes || S.set.foes, laenge = () => spielart().len || S.set.len, startChips = () => spielart().chips || CHIPS
+const push = t => t?.m === 'push', frei = t => t?.m === 'frei', kopf = t => t?.m === 'kopf'
+// Was ist erlaubt? Bei „Alles oder nichts“ nur der ganze Stapel
+const darf = g => { const l = E.legal(g, 0); return push(S.t) && l.min !== null ? { ...l, check: false, min: null, call: l.max, cost: l.max - g.paid[0], alles: true } : l }
 
 // ---------- Speichern ----------
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch (e) { /* dann ohne */ } }
@@ -32,7 +37,8 @@ const LKEY = KEY + '.log'
 function saveLog() { try { localStorage.setItem(LKEY, JSON.stringify(LOG)) } catch (e) { LOG.hands = LOG.hands.slice(LOG.hands.length >> 1); try { localStorage.setItem(LKEY, JSON.stringify(LOG)) } catch (e) { /* dann ohne */ } } }
 function valid(t) {
   const m = t?.stacks?.length, four = a => Array.isArray(a) && a.length === m && a.every(Number.isFinite), g = t?.g
-  if (m !== 3 && !FOES.includes(m - 1)) return false
+  if (m !== 2 && m !== 3 && !FOES.includes(m - 1)) return false
+  if (t.m && !MODI[t.m]) return false
   return !!t && four(t.stacks) && four(t.rank) && Number.isFinite(t.hand) && LEN[t.len] && Array.isArray(t.book) && t.stacks[t.button] >= 0 && (!g || (four(g.stacks) && four(g.paid) && four(g.put) && g.deck?.length === 52 && g.n === m && g.hole?.length === m && Array.isArray(g.board) && g.hist?.length === 4))
 }
 function restore() {
@@ -42,37 +48,37 @@ function restore() {
   S = { ...d, ...r, set: { ...d.set, ...r.set }, skill: L.cleanSkill(r.skill), stats: V.cleanStats(r.stats), elo: W.sauber(r.elo), t: valid(r.t) ? r.t : null }
   if (!gutNamen(S.namen, 6)) S.namen = d.namen
   if (S.t && !gutNamen(S.t.namen, S.t.stacks.length - 1)) S.t.namen = namen(S.t.stacks.length - 1, S.namen)
-  S.known = r.known ?? S.skill.n >= L.ENOUGH; if (!LV[S.set.level]) S.set.level = 'auto'; if (!LEN[S.set.len]) S.set.len = 12; if (!FOES.includes(S.set.foes)) S.set.foes = 3
+  S.elo = W.ohneAbbruch(S.elo, LOG.tours); if (LOG.tours.some(x => x.ab && 'e' in x)) { LOG.tours.forEach(x => { if (x.ab) delete x.e }); saveLog(); save() } // In Version 18 kostete Abbrechen Punkte
+  S.known = r.known ?? S.skill.n >= L.ENOUGH; if (!LV[S.set.level]) S.set.level = 'auto'; if (r.set?.len === BLITZ) { S.set.modus = 'blitz'; S.set.len = 12 } if (!MODI[S.set.modus]) S.set.modus = 'turnier'; if (!LEN[S.set.len]) S.set.len = 12; if (!FOES.includes(S.set.foes)) S.set.foes = 3
 }
 
 // ---------- Turnier ----------
 export const running = () => S.t && !S.t.over
-const needWarm = () => S.set.level === 'auto' && !S.known // die Bots kennen dich noch nicht
-const blinds = t => t.warm ? E.LEVELS[0] : E.LEVELS[Math.min(E.LEVELS.length - 1, t.hand / t.len | 0)]
-const bot = () => brain ??= makeBot({ ...L.options(S.t.x), book: S.t.book })
+const needWarm = () => S.set.level === 'auto' && !S.known && !['push', 'frei'].includes(S.set.modus) // die Bots kennen dich noch nicht
+const stand = (t, h = t.hand) => offen(t) ? 0 : Math.min(E.LEVELS.length - 1, (MODI[t.m]?.ab || 0) + (h / t.len | 0)), blinds = t => E.LEVELS[stand(t)]
+const bot = () => brain ??= makeBot({ ...(push(S.t) ? L.nurOptions : L.options)(S.t.x), book: S.t.book })
 // Turnier in die Wertung: Platz und Entscheidungen. Turniere von vor der Wertung haben kein q und zaehlen nicht
-const zaehlt = t => !!t && !t.warm && Number.isFinite(t.q?.n) && Number.isFinite(t.gx?.n)
+const zaehlt = t => !!t && !t.warm && MODI[modus(t)].wert && Number.isFinite(t.q?.n) && Number.isFinite(t.gx?.n)
 function wertung(platz) {
   const t = S.t; if (!zaehlt(t) || t.wert || !t.gx.n) return
   S.elo = W.werten(S.elo, { geg: t.gx.s / t.gx.n, n: t.stacks.length - 1, platz, verschenkt: t.q.n ? t.q.s / t.q.n : 0, zuege: t.q.n, blitz: t.len === BLITZ }); t.wert = S.elo.h.at(-1)
 }
-const amTisch = t => t.stacks.filter(x => x > 0).length // wer abbricht, landet hinter allen, die noch dabei sind
-const abbruch = () => zaehlt(S.t) && !S.t.over && !S.t.wert && S.t.gx.n > 0
 function newTournament() {
-  if (abbruch()) { wertung(amTisch(S.t)); const a = LOG.tours.find(x => x.id === S.t.id); if (!a) { S.t.rank[0] ||= amTisch(S.t); tour() } }
-  const warm = needWarm(), n = (warm ? Math.max(3, S.set.foes) : blitz() ? 2 : S.set.foes) + 1, chips = warm ? CHIPS : startChips(); if (warm) S.skill = L.warmSkill()
+  if (running() && S.t.hand && !S.t.warm) tour() // Abbrechen zaehlt nicht fuer die Wertung
+  const warm = needWarm(), n = (warm ? Math.max(3, gegner()) : gegner()) + 1, chips = warm ? CHIPS : startChips(); if (warm) S.skill = L.warmSkill()
   // Die Namen gelten fuers ganze Turnier. Nach dem Einspielen bleiben dieselben Leute sitzen
   const leute = [...(S.t?.warm && S.t.over ? S.t.namen : []), ...S.namen.filter(x => !(S.t?.warm && S.t.over && S.t.namen.includes(x)))].slice(0, n - 1); S.namen = namen(6, S.namen)
-  S.t = { id: Date.now(), namen: leute, start: chips, low: chips, warm, level: S.set.level, len: S.set.len, x: warm ? L.WARM_X : L.weak(S.set.level, S.skill), stacks: Array(n).fill(chips), button: Math.random() * n | 0, hand: 0, form: L.freshForm(), q: { s: 0, n: 0 }, gx: { s: 0, n: 0 }, rank: zeros(n), outAt: zeros(n), book: [], g: null, done: false, over: false }
-  brain = null; Object.assign(ui, blank()); save()
+  const ich = warm ? chips : spielart().ich || chips
+  S.t = { id: Date.now(), m: S.set.modus, namen: leute, start: ich, low: ich, warm, level: S.set.level, len: laenge(), x: warm ? L.WARM_X : L.weak(S.set.level, S.skill), stacks: [ich, ...Array(n - 1).fill(chips)], button: Math.random() * n | 0, hand: 0, form: L.freshForm(), q: { s: 0, n: 0 }, gx: { s: 0, n: 0 }, rank: zeros(n), outAt: zeros(n), ko: zeros(n), bilanz: 0, book: [], g: null, done: false, over: false }
+  brain = null; probe = false; Object.assign(ui, blank()); save()
 }
 function deal() {
-  const t = S.t, [sb, ante] = blinds(t); if (t.warm) t.stacks = t.stacks.map(x => x < 500 ? CHIPS : x); if (t.g) do t.button = (t.button + 1) % t.stacks.length; while (!t.stacks[t.button])
+  const t = S.t, [sb, ante] = blinds(t); if (offen(t)) t.stacks = t.stacks.map(x => x < 500 ? CHIPS : x); if (t.g) do t.button = (t.button + 1) % t.stacks.length; while (!t.stacks[t.button])
   if (LV[t.neu]) { if (t.neu !== t.level) { t.level = t.neu; t.mix = true; t.x = L.weak(t.level, S.skill); brain = null } delete t.neu } // Staerke wurde im Turnier umgestellt
   if (t.level === 'auto' && !t.warm) { t.form = L.cleanForm(t.form); t.x = L.nach(t.x, S.skill, t.form); brain = null }
   if (zaehlt(t)) { t.gx.s += W.staerke(t.x); t.gx.n++ }
   weiter(3); t.before = t.stacks.slice(); t.g = E.start({ stacks: t.stacks, button: t.button, sb, ante }); t.done = false
-  Object.assign(ui, blank(), { from: 0, page: ui.page }); if (t.g.turn > 0) turnTo(t.g.turn); else if (gone(ui.page)) ui.page ^= 1; ui.note = !t.warm && t.hand && t.hand % t.len === 0 && t.hand / t.len < E.LEVELS.length ? `Blinds steigen auf ${sb}/${2 * sb}` : ''; save()
+  Object.assign(ui, blank(), { from: 0, page: ui.page }); if (t.g.turn > 0) turnTo(t.g.turn); else if (gone(ui.page)) ui.page ^= 1; ui.note = t.hand && stand(t) > stand(t, t.hand - 1) ? `Blinds steigen auf ${sb}/${2 * sb}` : ''; save()
 }
 // Was niemand mitgegangen ist, bekommt der Setzer zurueck; das ist kein Gewinn
 function refund(g) { const o = upto(g.n).sort((a, b) => g.put[b] - g.put[a]); return { p: o[0], x: g.put[o[0]] - g.put[o[1]] } }
@@ -80,16 +86,18 @@ function settle() {
   const t = S.t, g = t.g; if (t.done) return; t.done = true; t.stacks = g.stacks.slice(); t.hand++; t.id ??= Date.now(); t.start ??= CHIPS
   LOG.hands.push({ ...V.record(t, g, t.hand), nm: t.namen }); LOG.hands = LOG.hands.slice(-V.MAX); saveLog(); setTimeout(study, 350); bot().see(g); if (t.stacks[0]) t.low = Math.min(t.low ?? CHIPS, t.stacks[0])
   if (t.warm) { if (t.hand >= L.WARM) { t.over = true; S.known = true; tour() } return save() }
+  if (frei(t)) { t.bilanz = (t.bilanz || 0) + t.stacks[0] - t.before[0]; ui.news = V.countHand(S.stats, g, 0); return save() }
+  t.ko ??= zeros(t.stacks.length)
   let left = t.before.filter(x => x > 0).length; ui.news = V.countHand(S.stats, g, all().filter(p => p && t.before[p] > 0 && !t.stacks[p]).length)
-  for (const p of all().filter(p => t.before[p] > 0 && !t.stacks[p]).sort((a, b) => t.before[a] - t.before[b])) { t.rank[p] = left--; t.outAt[p] = t.hand }
+  for (const p of all().filter(p => t.before[p] > 0 && !t.stacks[p]).sort((a, b) => t.before[a] - t.before[b])) { t.rank[p] = left--; t.outAt[p] = t.hand; for (const q of werfer(g, p)) t.ko[q]++ }
   if (left === 1 || t.rank[0]) {
     if (left > 1) rest(left); else t.rank[t.stacks.findIndex(x => x > 0)] = 1
-    t.over = true; ui.news.push(...V.countTour(S.stats, t)); wertung(t.rank[0]); tour(); if (t.level === 'auto' && !t.mix) L.placed(S.skill, t.rank[0], t.stacks.length)
+    t.over = true; if (kopf(t)) t.pl = nachPunkten(t.ko, t.rank); if (MODI[modus(t)].wert) ui.news.push(...V.countTour(S.stats, t)); wertung(t.rank[0]); tour(); if (t.level === 'auto' && !t.mix && MODI[modus(t)].wert) L.placed(S.skill, t.rank[0], t.stacks.length)
   }
   save()
 }
 // Turnier in den Verlauf schreiben
-function tour() { const t = S.t; LOG.tours = [...LOG.tours.filter(x => x.id !== t.id), { id: t.id, d: Date.now(), n: t.stacks.length, len: t.len, lv: t.mix ? 'mix' : t.level, w: t.warm ? 1 : 0, r: t.rank[0], h: t.hand, ...(t.wert ? { e: t.wert.v } : {}), ...(t.over ? {} : { ab: 1 }) }].slice(-V.TOURS); saveLog() }
+function tour() { const t = S.t; LOG.tours = [...LOG.tours.filter(x => x.id !== t.id), { id: t.id, d: Date.now(), n: t.stacks.length, len: t.len, ...(t.m ? { m: t.m } : {}), ...(frei(t) ? { b: t.bilanz } : {}), lv: t.mix ? 'mix' : t.level, w: t.warm ? 1 : 0, r: (t.pl || t.rank)[0], h: t.hand, ...(t.wert ? { e: t.wert.v } : {}), ...(t.over ? {} : { ab: 1 }) }].slice(-V.TOURS); saveLog() }
 // Bewertet die neuesten Haende zuerst, immer eine auf einmal, damit nichts ruckelt
 function study() {
   clearTimeout(study.k); const h = LOG.hands.findLast(x => !x.v); if (!h) return
@@ -100,9 +108,9 @@ function study() {
 function rest(left) {
   const t = S.t, st = t.stacks.slice(); let b = t.button, h = t.hand
   for (let i = 0; i < 400 && left > 1; i++) {
-    do b = (b + 1) % st.length; while (!st[b]); const [sb, ante] = E.LEVELS[Math.min(E.LEVELS.length - 1, h / t.len | 0)], g = E.start({ stacks: st, button: b, sb, ante }), was = st.slice(); h++
+    do b = (b + 1) % st.length; while (!st[b]); const [sb, ante] = E.LEVELS[stand(t, h)], g = E.start({ stacks: st, button: b, sb, ante }), was = st.slice(); h++
     while (!g.over) { const [a, to] = bot()(g, g.turn); E.act(g, a, to) }
-    g.stacks.forEach((x, p) => { st[p] = x }); for (const p of all().filter(p => was[p] > 0 && !st[p]).sort((x, y) => was[x] - was[y])) { t.rank[p] = left--; t.outAt[p] = h }
+    g.stacks.forEach((x, p) => { st[p] = x }); for (const p of all().filter(p => was[p] > 0 && !st[p]).sort((x, y) => was[x] - was[y])) { t.rank[p] = left--; t.outAt[p] = h; for (const q of werfer(g, p)) t.ko[q]++ }
   }
   for (const p of all().filter(p => st[p] > 0).sort((x, y) => st[x] - st[y])) t.rank[p] = left--
 }
@@ -155,11 +163,12 @@ async function step(alive) {
   const [a, to] = bot()(g, p); ui.think = null; apply(p, a, to); C.draw(); await sleep((g.folded[0] ? 250 : 450) * k); return alive()
 }
 // Vorgemerkter Zug: 'fold' schiebt oder steigt aus, 'call' gilt nur fuer genau diesen Einsatz
-function vorzug() { const g = S.t.g, v = ui.vor, l = E.legal(g, 0); return v.k === 'fold' ? (l.check ? 'call' : 'fold') : v.st === g.street && v.to === g.bet ? 'call' : null }
+function vorzug() { const g = S.t.g, v = ui.vor, l = darf(g); return v.k === 'fold' ? (l.check ? 'call' : 'fold') : v.st === g.street && v.to === g.bet ? 'call' : null }
 const vorDran = g => !g.folded[0] && !g.over && (g.turn > 0 || ui.vor) && g.stacks[0] > 0 && (!g.acted[0] || g.paid[0] < g.bet) && !ui.hold && !ui.note && ui.show >= g.board.length && (ui.from || ui.show)
 function mine(a, to) {
   const g = S.t.g; if (!g || g.over || g.turn !== 0 || C.view() !== 'poker') return
-  try { const l = L.urteil(makeBot({ ...L.JUDGE, book: S.t.book }), g, 0, [a, to]).loss; if (zaehlt(S.t)) { S.t.q.s += l; S.t.q.n++ } L.learn(S.skill, l); L.learn(S.t.form = L.cleanForm(S.t.form), l); if (!S.t.warm && S.skill.n >= L.ENOUGH) S.known = true } catch (e) { console.error(e) }
+  if (push(S.t) && a !== 'fold') [a, to] = alles(g)
+  if (!push(S.t)) try { const l = L.urteil(makeBot({ ...L.JUDGE, book: S.t.book }), g, 0, [a, to]).loss; if (zaehlt(S.t)) { S.t.q.s += l; S.t.q.n++ } if (S.t.m !== 'duell' || S.t.warm) L.learn(S.skill, l); L.learn(S.t.form = L.cleanForm(S.t.form), l); if (!S.t.warm && S.skill.n >= L.ENOUGH) S.known = true } catch (e) { console.error(e) }
   ui.raise = null; ui.sure = false; ui.vor = null; apply(0, a, to); go()
 }
 function next() { if (!S.t.done) return; if (S.t.over) return C.sheet(S.t.warm ? 'pready' : 'pend'); S.t.next = true; ui.res = null; go() }
@@ -172,8 +181,8 @@ function result() {
     text.push(vs === undefined ? a + '.' : a === b ? `${a}, die Beikarte entscheidet.` : `${a} schlägt ${b}.`)
     for (const p of win) if (!first.includes(p)) text.push(`${n(p)} ${p ? 'bekommt' : 'bekommst'} ${num(net[p])} aus einem Nebentopf.`)
   } else text.push(first[0] ? 'Alle anderen sind ausgestiegen.' : 'Alle anderen steigen aus.')
-  if (t.warm) { if (!t.over) for (const p of all()) if (t.stacks[p] < 500) text.push(`${n(p)} ${p ? 'bekommt' : 'bekommst'} neue Chips.`) }
-  else for (const p of all()) if (t.before[p] > 0 && !t.stacks[p]) text.push(p ? `${n(p)} ist raus und auf Platz ${t.rank[p]}.` : `Du bist raus, Platz ${t.rank[0]}.`)
+  if (offen(t)) { if (!t.over) for (const p of all()) if (t.stacks[p] < 500) text.push(`${n(p)} ${p ? 'bekommt' : 'bekommst'} neue Chips.`) }
+  else for (const p of all()) if (t.before[p] > 0 && !t.stacks[p]) text.push(p ? `${n(p)} ist raus${!kopf(t) ? ` und auf Platz ${t.rank[p]}` : werfer(g, p).includes(0) ? ', ein Punkt für dich' : ''}.` : kopf(t) ? 'Du bist raus.' : `Du bist raus, Platz ${t.rank[0]}.`)
   for (const id of ui.news) text.push(`Neuer Erfolg: ${V.FEATS.find(f => f[0] === id)[1]}.`)
   return { title, text: text.join(' '), cards, win }
 }
@@ -185,14 +194,15 @@ const place = to => { const l = E.legal(S.t.g, 0); return l.max === l.min ? 1000
 function preset(f) { const g = S.t.g, l = E.legal(g, 0); if (f === 'all') return l.max; const k = unit(g); return Math.max(l.min, Math.min(l.max, Math.round((g.bet + f * (E.pot(g) + l.cost)) / k) * k)) }
 const setRaise = to => { ui.raise = to; ui.sure = false }
 export const DO = {
-  pfold: () => mine('fold'), pcall: () => { const g = S.t.g, l = E.legal(g, 0); if (!l.check && l.cost >= g.stacks[0] && !ui.sure) { ui.sure = true; return } mine('call') },
+  pfold: () => mine('fold'), pcall: () => { const g = S.t.g, l = darf(g); if (!push(S.t) && !l.check && l.cost >= g.stacks[0] && !ui.sure) { ui.sure = true; return } mine('call') },
   praise: () => { const l = E.legal(S.t.g, 0); if (l.min !== null) setRaise(l.min) }, pno: () => { ui.raise = null; ui.sure = false },
   pgo: () => { const l = E.legal(S.t.g, 0); if (ui.raise >= l.max && !ui.sure) { ui.sure = true; return } mine('raise', ui.raise) },
   pfast: () => { ui.fast = true; skip?.() }, pnext: () => next(),
-  prank: () => C.sheet('prank'), pnew: () => { if (running() && S.t.hand + !!S.t.g) C.sheet('pquit'); else if (needWarm()) C.sheet('pwarm'); else DO.pstart() },
+  prank: () => C.sheet('prank'), phow: () => { ui.von = C.offen() === 'pwarm' ? 'pwarm' : null; C.sheet('phow') }, pnew: () => { if (running() && S.t.hand + !!S.t.g) C.sheet('pquit'); else if (needWarm()) C.sheet('pwarm'); else DO.pstart() },
+  pmodi: () => C.sheet('pmodi'), pzurueck: () => C.sheet(ui.von || null),
   pstart: () => { stop(); newTournament(); C.enter(); cache.clear(); go() },
-  presume: () => { stop(); Object.assign(ui, blank()); brain = null; const g = S.t.g; if (g && !g.over) ui.show = g.board.length; if (g?.over) { ui.show = g.board.length; ui.open = g.shown } C.enter(); cache.clear(); go() },
-  panalyse: () => { stop(); ui.hand = LOG.hands.at(-1); ui.tour = null; C.sheet('pana') }, plog: () => { study(); C.sheet('plog') }, ptour: () => C.sheet('ptour'), ptable: () => { const h = LOG.hands.findLast(x => x.t === S.t?.id); if (h) { study(); ui.tour = h.t; C.sheet('ptour') } }, pstats: () => C.sheet('stats'), pelo: () => C.sheet('pelo'),
+  presume: () => { stop(); probe = false; Object.assign(ui, blank()); brain = null; const g = S.t.g; if (g && !g.over) ui.show = g.board.length; if (g?.over) { ui.show = g.board.length; ui.open = g.shown } C.enter(); cache.clear(); go() },
+  panalyse: () => { stop(); ui.hand = LOG.hands.at(-1); ui.tour = null; C.sheet('pana') }, plog: () => { study(); C.sheet('plog') }, ptour: () => C.sheet('ptour'), pend: () => C.sheet('pend'), ptable: () => { ui.zuEnd = C.offen() === 'pend'; const h = LOG.hands.findLast(x => x.t === S.t?.id); if (h) { study(); ui.tour = h.t; C.sheet('ptour') } }, pstats: () => C.sheet('stats'), pelo: () => { const o = C.offen(); ui.von = ['stats', 'pend'].includes(o) ? o : null; C.sheet('pelo') },
   pagain: () => { S.known = false; save() },
   phelp: () => { S.set.help = !S.set.help; save() }
 }
@@ -200,7 +210,8 @@ export function click(d) { // Knoepfe ohne data-do
   if (d.pre) { setRaise(preset(d.pre === 'all' ? 'all' : +d.pre)); return true }
   if (d.plvt) { const t = S.t; if (d.plvt === t.level) delete t.neu; else t.neu = d.plvt; save(); return true }
   if (d.plv) { S.set.level = d.plv; save(); return true }
-  if (d.pfoes) { S.set.foes = +d.pfoes; save(); return true }
+  if (d.pfoes) { S.set.foes = +d.pfoes; probe = true; save(); return true }
+  if (d.pmodus) { S.set.modus = d.pmodus; probe = true; save(); return true }
   if (d.page) { ui.page = +d.page; for (const q in ui.say) if (!sees(+q)) delete ui.say[q]; return true }
   if (d.tour) { ui.tour = +d.tour; C.sheet('ptour'); return true }
   if (d.hand) { ui.hand = LOG.hands.find(h => h.t === ui.tour && h.h === +d.hand); C.sheet('pana'); return true }
@@ -229,6 +240,7 @@ function measure(high = 0) { // high: gemessene Hoehe der Knoepfe
   return { sceneH, k: Math.min(W * .34, sceneH - safe.t - 4, 190), sx: (duo() ? [.27, .5, .73] : [.175, .5, .825]).map(f => W * f), hw, bw, mid: `left:8px;right:8px;top:${y1 + slack}px`, hand: `left:0;right:0;top:${y1 + 42 * u + slack * 2 + bw * 1.42 + 8}px`, help: `left:8px;right:8px;bottom:${barH + 2}px`, bar: `left:12px;right:12px;bottom:${safe.b + 12}px` }
 }
 let eq = {}
+const kopftext = (t, g) => t.warm ? `Einspielen ${t.hand + (t.done ? 0 : 1)}/${L.WARM}` : `Blinds ${g.sb}/${g.bb}${g.ante ? ` + ${g.ante}` : ''}${kopf(t) ? ` · ${t.ko[0]} ${t.ko[0] === 1 ? 'Punkt' : 'Punkte'}` : frei(t) && t.hand ? ` · Bilanz ${sgn(t.bilanz)}` : ''}`
 // Hattest du in dieser Hand etwas zu entscheiden? Dann gibt es eine Analyse
 const mineIn = () => S.t.g.hist.some(h => h.some(e => !e.p && e.a !== 'sb' && e.a !== 'bb'))
 const mark = () => { const v = LOG.hands.at(-1)?.v, n = v?.filter(d => V.grade(d.loss)).length; return v ? `<small>${n ? `${n} ${n === 1 ? 'Tipp' : 'Tipps'}` : 'alles gut'}</small>` : '<small>…</small>' }
@@ -242,26 +254,26 @@ export function draw() {
   const me = !g.folded[0]; let bar = '', cols = '1fr'
   if (ui.res) bar = `<div class="pap pres"><h2>${ui.res.title}</h2><p>${ui.res.text}</p></div>${land ? '<div class="pzwei">' : ''}${mineIn() ? btn('panalyse', `Analyse${mark()}`) : ''}${btn('pnext', t.over ? (t.warm ? 'Weiter' : 'Zum Endstand') : land ? 'Weiter' : 'Nächste Hand', 'm')}${land ? '</div>' : ''}`, land ? cols = '1fr 32%' : mineIn() && (cols = '1fr 1.7fr')
   else if (g.turn === 0 && !ui.vor && !g.over && !ui.hold && ui.show >= g.board.length && !ui.note && (ui.from || ui.show)) {
-    const l = E.legal(g, 0), all = !l.check && l.cost >= g.stacks[0]
+    const l = darf(g), all = !l.check && l.cost >= g.stacks[0]
     if (ui.raise !== null && l.min !== null) bar = `<div id="praise"><div class="row2"><b>${raiseText()}</b><small>${keep()}</small><button data-do="pno" aria-label="Zurück">✕</button></div><input id="einsatz" type="range" min="0" max="1000" value="${place(ui.raise)}" style="--p:${place(ui.raise) / 10}%" aria-label="Einsatz"><div class="pset"><button data-pre=".5">½ Topf</button><button data-pre="1">Topf</button><button data-pre="all">All-in</button><button class="on" data-do="pgo">${ui.sure ? 'Wirklich alles?' : ui.raise >= l.max ? 'All-in' : 'Setzen'}</button></div></div>`
-    else { const b = [l.check ? '' : btn('pfold', 'Aussteigen'), btn('pcall', l.check ? 'Schieben' : ui.sure ? 'Wirklich<br>alles?' : `Mitgehen<small>${all ? 'All-in, ' : ''}${num(l.cost)}</small>`, l.min === null ? 'm' : ''), l.min === null ? '' : btn('praise', `${g.bet ? 'Erhöhen' : 'Setzen'}<small>ab ${num(l.min)}</small>`, 'm')].filter(Boolean); cols = `repeat(${b.length},1fr)`; bar = b.join('') }
+    else { const b = [l.check ? '' : btn('pfold', 'Aussteigen'), btn('pcall', l.check ? 'Schieben' : ui.sure ? 'Wirklich<br>alles?' : l.alles ? `All-in<small>${num(l.call)}</small>` : `Mitgehen<small>${all ? 'All-in, ' : ''}${num(l.cost)}</small>`, l.min === null ? 'm' : ''), l.min === null ? '' : btn('praise', `${g.bet ? 'Erhöhen' : 'Setzen'}<small>ab ${num(l.min)}</small>`, 'm')].filter(Boolean); cols = `repeat(${b.length},1fr)`; bar = b.join('') }
   } else if (vorDran(g)) {
-    const l = E.legal(g, 0), on = k => ui.vor && ui.vor.k === k && (k === 'fold' || (ui.vor.st === g.street && ui.vor.to === g.bet)), b = (k, t) => `<button class="btn vor ${on(k) ? 'an' : ''}" data-vor="${k}" aria-pressed="${!!on(k)}"><i></i><span>${t}</span></button>`, both = l.check || l.cost < g.stacks[0]
+    const l = push(t) ? { check: false, cost: 1 / 0 } : E.legal(g, 0), on = k => ui.vor && ui.vor.k === k && (k === 'fold' || (ui.vor.st === g.street && ui.vor.to === g.bet)), b = (k, t) => `<button class="btn vor ${on(k) ? 'an' : ''}" data-vor="${k}" aria-pressed="${!!on(k)}"><i></i><span>${t}</span></button>`, both = l.check || l.cost < g.stacks[0]
     bar = b('fold', l.check ? 'Schieben,<br>sonst raus' : 'Aussteigen') + (both ? b('call', l.check ? 'Nur schieben' : `Mitgehen<small>${num(l.cost)}</small>`) : ''); cols = both ? '1fr 1fr' : '1fr'
   } else if (!me && !g.over && !ui.fast) bar = btn('pfast', 'Vorspulen')
   part('pbar', bar, measure().bar + `;grid-template-columns:${cols}`); const q = measure($('#pbar').offsetHeight)
-  const mood = p => ui.mood[p] || (ui.think === p ? 'denkt' : 'ruhig'), away = p => !g.dealt[p], out = p => g.folded[p] || (ui.res && !t.warm && !t.stacks[p])
+  const mood = p => ui.mood[p] || (ui.think === p ? 'denkt' : 'ruhig'), away = p => !g.dealt[p], out = p => g.folded[p] || (ui.res && !offen(t) && !t.stacks[p])
   // Austeilen: reihum ab links vom Geber, zwei Runden
   const deals = ui.from === 0 && !ui.show && !g.over, order = all().map(i => (g.button + 1 + i) % g.n).filter(p => g.dealt[p]), late = (p, j) => `--d:${j * order.length + order.indexOf(p)}`
   const d = q.sx[1] - q.sx[0], at = p => q.sx[0] + (duo() ? sitz(p) - 1 : p - 1) * d
-  part('pscene', tischwand(W, q.sceneH) + `<div class="box" style="left:0;top:0;width:${W}px;height:${q.sceneH}px">${air()}</div>` + `<div class="pstrip">` + foes().map(p => `<div class="fig f-${IDS[p]} ${ui.think === p ? 'think' : ''} ${out(p) ? 'weg' : ''}" data-p="${p}" style="left:${at(p) - q.k / 2}px;top:${q.sceneH - q.k + 4}px;width:${q.k}px;height:${q.k}px">${who(IDS[p], mood(p))}</div>`).join('') + `</div><div class="rim" style="left:0;right:0;top:${q.sceneH - 5}px;height:32px"></div><div class="ppill" style="position:absolute;left:${safe.l + 10}px;top:${safe.t + 8}px">${t.warm ? `Einspielen ${t.hand + (t.done ? 0 : 1)}/${L.WARM}` : `Blinds ${g.sb}/${g.bb}${g.ante ? ` + ${g.ante}` : ''}`}</div><button class="menu" data-do="menu" aria-label="Menü" style="right:${safe.r + 10}px;top:${safe.t + 8}px"><i></i><i></i><i></i></button>`)
+  part('pscene', tischwand(W, q.sceneH) + `<div class="box" style="left:0;top:0;width:${W}px;height:${q.sceneH}px">${air()}</div>` + `<div class="pstrip">` + foes().map(p => `<div class="fig f-${IDS[p]} ${ui.think === p ? 'think' : ''} ${out(p) ? 'weg' : ''}" data-p="${p}" style="left:${at(p) - q.k / 2}px;top:${q.sceneH - q.k + 4}px;width:${q.k}px;height:${q.k}px">${who(IDS[p], mood(p))}</div>`).join('') + `</div><div class="rim" style="left:0;right:0;top:${q.sceneH - 5}px;height:32px"></div><div class="ppill" style="position:absolute;left:${safe.l + 10}px;top:${safe.t + 8}px">${kopftext(t, g)}</div><button class="menu" data-do="menu" aria-label="Menü" style="right:${safe.r + 10}px;top:${safe.t + 8}px"><i></i><i></i><i></i></button>`)
   const dealer = p => g.button === p ? '<b class="geber" title="Geber">G</b>' : ''
   wandel($('#pscene'), raum(), C.calm())
   part('pseats', '<div class="pstrip">' + foes().map(p => {
     const show = ui.open && !g.folded[p] && g.hole[p], hit = ui.res?.win.includes(p), w = (show ? (land ? 28 : 44) : 27) * u
     const cs = away(p) || g.folded[p] ? '' : show ? `<div class="pcs auf">${g.hole[p].map(c => card(c, w, ui.res && hit && ui.res.cards.length ? (ui.res.cards.includes(c) ? 'hell' : 'matt') : '')).join('')}</div>` : g.over && ui.res && !g.shown ? '' : `<div class="pcs zu">${[0, 1].map(j => card(null, w, deals ? 'gibt' : '', deals ? late(p, j) : '')).join('')}</div>`
-    const info = away(p) ? `<div class="hand paus">Platz ${t.rank[p]}</div>` : g.folded[p] ? '<div class="hand paus">ausgestiegen</div>' : '', bet = !show && paid[p] && !ui.res ? `<div class="ppill pbet ${ui.hold ? 'zum' : ''}">${chip(COL[p])} ${num(paid[p])}</div>` : ''
-    return `<div class="pseat" data-p="${p}" style="left:${at(p)}px;top:${q.sceneH - 2}px"><div class="pl ${ui.think === p || (ui.res && hit) ? 'solo' : ''}">${nameOf(p)}</div><div class="ppill">${chip()} ${away(p) || (ui.res && !t.warm && !stacks[p]) ? 'raus' : num(stacks[p])}${dealer(p)}</div><div class="prow">${cs}${info}${bet}</div></div>`
+    const info = away(p) ? `<div class="hand paus">${kopf(t) ? 'raus' : `Platz ${t.rank[p]}`}</div>` : g.folded[p] ? '<div class="hand paus">ausgestiegen</div>' : '', bet = !show && paid[p] && !ui.res ? `<div class="ppill pbet ${ui.hold ? 'zum' : ''}">${chip(COL[p])} ${num(paid[p])}</div>` : ''
+    return `<div class="pseat" data-p="${p}" style="left:${at(p)}px;top:${q.sceneH - 2}px"><div class="pl ${ui.think === p || (ui.res && hit) ? 'solo' : ''}">${nameOf(p)}</div><div class="ppill">${chip()} ${away(p) || (ui.res && !offen(t) && !stacks[p]) ? 'raus' : num(stacks[p])}${dealer(p)}</div><div class="prow">${cs}${info}${bet}</div></div>`
   }).join('') + '</div>')
   // Der Streifen mit allen Gegnern gleitet; wer nicht an einem der drei Plaetze sitzt, ist ausgeblendet
   for (const x of el.querySelectorAll('.pstrip')) x.style.transform = `translateX(${(-shift() * d).toFixed(1)}px)`
@@ -287,11 +299,11 @@ function ruhigerTisch(el) {
   if (ui.res) {
     bar = `<div class="erg"><h2>${ui.res.title}</h2><p>${ui.res.text}${t.over || !stacks[0] ? '' : ` Du hast jetzt <b>${num(stacks[0])} Chips</b>.`}</p></div><div class="kn ${mineIn() ? '' : 'eins'}">${mineIn() ? btn('panalyse', `Analyse${mark()}`) : ''}${btn('pnext', t.over ? (t.warm ? 'Weiter' : 'Zum Endstand') : 'Nächste Hand', 'm')}</div>`; if (land) cols = '1fr auto'
   } else if (g.turn === 0 && !ui.vor && !g.over && !ui.hold && ui.show >= g.board.length && !ui.note && (ui.from || ui.show)) {
-    const q = E.legal(g, 0), all = !q.check && q.cost >= g.stacks[0]
+    const q = darf(g), all = !q.check && q.cost >= g.stacks[0]
     if (blatt && q.min !== null) bar = `<div id="praise"><div class="row2"><button data-do="pno" class="zk" aria-label="Zurück"></button><b>${raiseText()}</b><small>${keep()}</small></div><input id="einsatz" type="range" min="0" max="1000" value="${place(ui.raise)}" style="--p:${place(ui.raise) / 10}%" aria-label="Einsatz"><div class="pset"><button class="btn" data-pre=".5">½ Topf</button><button class="btn" data-pre="1">Topf</button><button class="btn" data-pre="all">All-in</button><button class="btn m" data-do="pgo">${goText()}</button></div></div>`
-    else { const b = [q.check ? '' : knopf('pfold', 'Raus'), q.check ? knopf('pcall', 'Schieben') : knopf('pcall', ui.sure ? 'Wirklich alles?' : 'Mitgehen', ui.sure ? '' : (all ? 'All-in, ' : '') + num(q.cost)), q.min === null ? '' : knopf('praise', g.bet ? 'Erhöhen' : 'Setzen', 'ab ' + num(q.min))].filter(Boolean); cols = `repeat(${b.length},1fr)`; bar = b.join('') }
+    else { const b = [q.check ? '' : knopf('pfold', 'Raus'), q.check ? knopf('pcall', 'Schieben') : q.alles ? knopf('pcall', 'All-in', num(q.call)) : knopf('pcall', ui.sure ? 'Wirklich alles?' : 'Mitgehen', ui.sure ? '' : (all ? 'All-in, ' : '') + num(q.cost)), q.min === null ? '' : knopf('praise', g.bet ? 'Erhöhen' : 'Setzen', 'ab ' + num(q.min))].filter(Boolean); cols = `repeat(${b.length},1fr)`; bar = b.join('') }
   } else if (vorDran(g)) {
-    const q = E.legal(g, 0), an = k => ui.vor && ui.vor.k === k && (k === 'fold' || (ui.vor.st === g.street && ui.vor.to === g.bet)), b = (k, x) => `<button class="btn vor ${an(k) ? 'an' : ''}" data-vor="${k}" aria-pressed="${!!an(k)}"><i></i><span>${x}</span></button>`, both = q.check || q.cost < g.stacks[0]
+    const q = push(t) ? { check: false, cost: 1 / 0 } : E.legal(g, 0), an = k => ui.vor && ui.vor.k === k && (k === 'fold' || (ui.vor.st === g.street && ui.vor.to === g.bet)), b = (k, x) => `<button class="btn vor ${an(k) ? 'an' : ''}" data-vor="${k}" aria-pressed="${!!an(k)}"><i></i><span>${x}</span></button>`, both = q.check || q.cost < g.stacks[0]
     bar = b('fold', q.check ? 'Schieben,<br>sonst raus' : 'Aussteigen') + (both ? b('call', q.check ? 'Nur schieben' : `Mitgehen ${num(q.cost)}`) : ''); cols = both ? '1fr 1fr' : '1fr'
   } else if (!me && !g.over && !ui.fast) bar = btn('pfast', 'Vorspulen')
   const zeigt = foes().filter(p => ui.open && !g.folded[p] && g.hole[p]), mass = h => pokerMasse(l, n, h, blatt, zeigt.map(p => p - 1)), leer = !bar
@@ -299,10 +311,10 @@ function ruhigerTisch(el) {
   const hoch = $('#pbar').offsetHeight, q = mass(leer ? 56 * l.u : hoch), { u } = q, T = q.tisch, px = x => x.toFixed(1) + 'px'
   const deals = ui.from === 0 && !ui.show && !g.over, order = all().map(i => (g.button + 1 + i) % g.n).filter(p => g.dealt[p]), late = (p, j) => `--d:${j * order.length + order.indexOf(p)}`, win = p => ui.res?.win.includes(p), weg = p => !g.dealt[p]
   const leg = (cs, x, y, w, o = {}) => `<div class="leg ${o.zu ? 'zu' : ''}" style="left:${px(x)};top:${px(y)}">${cs.map((c, j) => card(c, w, `${o.cls || ''} ${ui.res?.cards.length && !ui.res.cards.includes(c) && o.zeig ? 'matt' : ''}`, `${j ? `margin-left:${px(w * (o.s ?? .06))};` : ''}${o.st ? o.st(j) : ''}`)).join('')}</div>`
-  part('pscene', `<div class="kopfz" style="left:${px(q.kopf.l)};right:${px(q.kopf.r)};top:${px(q.kopf.t)}"><span>${t.warm ? `Einspielen ${t.hand + (t.done ? 0 : 1)}/${L.WARM}` : `Blinds ${g.sb}/${g.bb}${g.ante ? ` + ${g.ante}` : ''}`}</span><button class="menu" data-do="menu" aria-label="Menü"><i></i><i></i></button></div>` + tisch(T.x, T.y, T.w, T.h, T.r, u))
+  part('pscene', `<div class="kopfz" style="left:${px(q.kopf.l)};right:${px(q.kopf.r)};top:${px(q.kopf.t)}"><span>${kopftext(t, g)}</span><button class="menu" data-do="menu" aria-label="Menü"><i></i><i></i></button></div>` + tisch(T.x, T.y, T.w, T.h, T.r, u))
   part('pseats', foes().map(p => {
-    const s = q.sitz[p - 1], out = weg(p) || g.folded[p] || (ui.res && !t.warm && !stacks[p]), da = !weg(p) && paid[p] && !ui.res && !zeigt.includes(p), an = win(p) || (!ui.res && !ui.hold && !g.over && (ui.think === p || g.turn === p))
-    const sub = weg(p) ? `Platz ${t.rank[p]}` : ui.res && !t.warm && !stacks[p] ? 'keine Chips' : g.folded[p] && !win(p) ? 'raus' : win(p) ? `<em>+${num(netto(p))}</em>` : num(stacks[p]) + (viele && da ? ` <em>· ${num(paid[p])}</em>` : '')
+    const s = q.sitz[p - 1], out = weg(p) || g.folded[p] || (ui.res && !offen(t) && !stacks[p]), da = !weg(p) && paid[p] && !ui.res && !zeigt.includes(p), an = win(p) || (!ui.res && !ui.hold && !g.over && (ui.think === p || g.turn === p))
+    const sub = weg(p) ? kopf(t) ? 'raus' : `Platz ${t.rank[p]}` : ui.res && !offen(t) && !stacks[p] ? 'keine Chips' : g.folded[p] && !win(p) ? 'raus' : win(p) ? `<em>+${num(netto(p))}</em>` : num(stacks[p]) + (viele && da ? ` <em>· ${num(paid[p])}</em>` : '')
     return schild(nameOf(p), s.x, s.y, sub, { p, u: l.u, rand: W, l: l.safe.l, r: l.safe.r, g: g.button === p, cls: `${an ? 'on' : out ? 'out' : ''} ${viele ? 'kl' : ''}` })
       + (da && !viele ? `<div class="be pbet ${ui.hold ? 'zum' : ''}" style="left:${px(s.bet[0])};top:${px(s.bet[1])}">${haeufchen(paid[p], bb)}${num(paid[p])}</div>` : '')
       + (zeigt.includes(p) ? leg(g.hole[p], s.kx, s.ky, s.kw, { zeig: win(p), s: viele ? -.3 : .06, cls: 'auf', zu: g.folded[p] || (ui.res && !win(p)) }) : '')
@@ -326,11 +338,11 @@ function ruhigerTisch(el) {
 const punkte = () => num(Math.round(S.elo.r))
 // Tisch, Zeilen, Knopf und Links fuer die Startseite
 export function startTeile() {
-  const t = S.t, on = running(), n = blitz() ? 2 : S.set.foes, zeile = (key, v, l, w, off) => `<button ${off ? 'disabled' : ''} data-${key}="${v}" aria-label="${l}: ${w}${off ? '' : ', antippen zum Ändern'}"><span>${l}</span><b class="lvl">${w}</b></button>`
+  const t = S.t, on = running(), n = gegner(), fest = spielart().foes, zeile = (key, v, l, w, off) => `<button ${off ? 'disabled' : ''} data-${key}="${v}" aria-label="${l}: ${w}${off ? '' : ', antippen zum Ändern'}"><span>${l}</span><b class="lvl">${w}</b></button>`
   return {
-    tisch: starttisch(on ? t.namen.map((x, i) => [x, t.rank[i + 1] > 0]) : S.namen.slice(0, n).map(x => [x]), [cardFace('HK'), cardFace('HQ')]).replace(/<\/div>$/, `<button class="wert" data-do="pelo" aria-label="Deine Wertung: ${punkte()}">Wertung <b>${punkte()}</b></button></div>`),
-    zeilen: zeile('pfoes', nach(FOES, S.set.foes), 'Gegner', blitz() ? '2 beim Blitz' : n, blitz()) + zeile('plv', nach(Object.keys(LV), S.set.level), 'Stärke', LV[S.set.level]) + zeile('plen', nach(Object.keys(LEN), S.set.len), 'Länge', `${LEN[S.set.len][0]}, rund ${LEN[S.set.len][1]} Hände`),
-    knopf: on ? `<div class="weiter">${btn('presume', `Weiterspielen<small>${t.warm ? 'Einspielen, ' : ''}Hand ${t.hand + (t.done ? 0 : 1)}${t.warm ? ` von ${L.WARM}` : ''}</small>`, 'm')}${btn('pnew', 'Neu')}</div>` : btn('pnew', 'Poker spielen', 'm'),
+    tisch: starttisch(on && !probe ? t.namen.map((x, i) => [x, t.rank[i + 1] > 0]) : S.namen.slice(0, n).map(x => [x]), [cardFace('HK'), cardFace('HQ')]).replace(/<\/div>$/, `<button class="wert" data-do="pelo" aria-label="Deine Wertung: ${punkte()}">Wertung <b>${punkte()}</b></button></div>`),
+    zeilen: zeile('do', 'pmodi', 'Spiel', artname()) + zeile('pfoes', nach(FOES, S.set.foes), 'Gegner', fest ? `${n}, fest bei „${spielart().name}“` : n, fest) + zeile('plv', nach(Object.keys(LV), S.set.level), 'Stärke', LV[S.set.level]),
+    knopf: on ? `<div class="weiter">${btn('presume', `Weiterspielen<small>${t.warm ? 'Einspielen, ' : ''}Hand ${t.hand + (t.done ? 0 : 1)}${t.warm ? ` von ${L.WARM}` : ''}</small>`, 'm')}${btn('pnew', probe ? `Neu<small>${n} Gegner</small>` : 'Neu')}</div>` : btn('pnew', 'Poker spielen', 'm'),
     links: [['prank', 'Was schlägt was?'], ['looks', 'Aussehen'], ['phow', 'So geht’s']]
   }
 }
@@ -338,8 +350,9 @@ export function startTeile() {
 // ---------- Startseite ----------
 // Drei Felder zum Weitertippen, wie die Plaetze beim Skat
 const nach = (a, x) => a[(a.findIndex(v => String(v) === String(x)) + 1) % a.length]
+const artname = () => spielart().name + (spielart().lang ? `, ${LEN[S.set.len][0].toLowerCase()}` : '')
 export const startHtml = () => { const t = S.t, feld = (key, v, b, span, wert, off) => `<button class="seat" ${off ? 'disabled' : ''} data-${key}="${v}" aria-label="${b} ${span}: ${wert}, antippen zum Ändern"><b>${b}</b><span>${span}</span><i class="lvl">${wert}</i></button>`
-  return `<div class="seats">${blitz() ? feld('pfoes', S.set.foes, 'Gegner', 'beim Blitz', 2, 1) : feld('pfoes', nach(FOES, S.set.foes), 'Gegner', 'am Tisch', S.set.foes)}${feld('plv', nach(Object.keys(LV), S.set.level), 'Stärke', 'der Gegner', LV[S.set.level])}${feld('plen', nach(Object.keys(LEN), S.set.len), 'Länge', `rund ${LEN[S.set.len][1]} Hände`, LEN[S.set.len][0])}</div>
+  return `<div class="seats">${spielart().foes ? feld('pfoes', S.set.foes, 'Gegner', 'fest', gegner(), 1) : feld('pfoes', nach(FOES, S.set.foes), 'Gegner', 'am Tisch', S.set.foes)}${feld('plv', nach(Object.keys(LV), S.set.level), 'Stärke', 'der Gegner', LV[S.set.level])}${feld('do', 'pmodi', 'Spiel', 'Art und Länge', spielart().name)}</div>
   <div class="spiele">${running() ? `<div class="weiter">${btn('presume', `Weiterspielen<small>${t.warm ? 'Einspielen, ' : ''}Hand ${t.hand + (t.done ? 0 : 1)}${t.warm ? ` von ${L.WARM}` : ''}</small>`, 'm')}${btn('pnew', 'Neu')}</div>` : btn('pnew', 'Poker spielen', 'm')}</div>
   <div class="two three">${btn('prank', 'Was schlägt was?')}${btn('looks', 'Aussehen')}${btn('phow', 'So geht’s')}</div>` }
 export const fuss = () => running() ? 'Änderungen gelten ab dem nächsten Turnier.' : 'Nur Spielchips, kein Geld.'
@@ -361,12 +374,12 @@ const HIST = {
     const o = V.sum(LOG.hands), top = Math.max(1, ...Object.values(o.kinds).map(k => k.n)), ids = [...new Set(LOG.hands.map(h => h.t))].reverse()
     const over = o.n < 15 ? `<div>Nach ein paar Händen steht hier, was dich am meisten kostet.</div>` : `<div class="figs"><div><b>${Math.round(100 * o.good / o.n)} %</b>gute Entscheidungen</div><div><b>${o.n}</b>bewertet</div></div>${o.worst ? `<div class="pap rev"><b>${V.KINDS[o.worst][0]}: Das kostet dich am meisten</b><p>${V.KINDS[o.worst][1]}</p></div><div class="bars parten">${Object.entries(o.kinds).sort((a, b) => b[1].n - a[1].n).map(([k, z]) => `<div><span>${V.KINDS[k][0]}</span><i><u style="width:${z.n / top * 100}%"></u></i><span>${z.n}×</span></div>`).join('')}</div>` : ''}`
     const list = ids.map(id => { const hs = LOG.hands.filter(h => h.t === id), t = LOG.tours.find(x => x.id === id), s = V.sum(hs), now = S.t?.id === id && !S.t.over
-      return `<button data-tour="${id}"><span><b>${hs[0].w ? 'Einspielen' : t?.ab ? 'Abgebrochen' : t ? `Platz ${t.r} von ${t.n}` : now ? 'Läuft noch' : 'Abgebrochen'}</b><small>${day(hs[0].d)}${t && !t.w ? `, ${LEN[t.len]?.[0]}, ${LVN[t.lv]}` : ''}${Number.isFinite(t?.e) ? `<br>Wertung ${sgn(t.e)}` : ''}</small></span><span class="rechts"><b>${s.n ? Math.round(100 * s.good / s.n) + ' % gut' : '–'}</b><small>${hs.length} ${hs.length === 1 ? 'Hand' : 'Hände'}</small></span></button>` }).join('')
+      return `<button data-tour="${id}"><span><b>${hs[0].w ? 'Einspielen' : t?.m === 'frei' ? `Freies Spiel ${sgn(t.b)}` : t?.ab ? 'Abgebrochen' : t ? `Platz ${t.r} von ${t.n}` : now ? 'Läuft noch' : 'Abgebrochen'}</b><small>${day(hs[0].d)}${t && !t.w ? `, ${MODI[t.m] && t.m !== 'turnier' ? MODI[t.m].name : LEN[t.len]?.[0]}, ${LVN[t.lv]}` : ''}${Number.isFinite(t?.e) ? `<br>Wertung ${sgn(t.e)}` : ''}</small></span><span class="rechts"><b>${s.n ? Math.round(100 * s.good / s.n) + ' % gut' : '–'}</b><small>${hs.length} ${hs.length === 1 ? 'Hand' : 'Hände'}</small></span></button>` }).join('')
     return `<div class="pane dark ${C.L().land ? 'wide' : ''}"><h2>Verlauf</h2>${over}${wait(LOG.hands)}${list ? `<div class="lab">Turniere</div><div class="liste">${list}</div><div class="note" style="text-align:left">Gemerkt werden die letzten ${V.MAX} Hände, nur auf diesem Gerät.</div>` : ''}${btn('pstats', 'Zurück', 'm')}</div>`
   },
   ptour() {
     const hs = LOG.hands.filter(h => h.t === ui.tour).reverse(), t = LOG.tours.find(x => x.id === ui.tour), s = V.sum(hs)
-    return `<div class="pane dark ${C.L().land ? 'wide' : ''}"><h2>${hs[0]?.w ? 'Einspielen' : t ? `Platz ${t.r} von ${t.n}` : 'Turnier'}</h2><div style="font-weight:600">${s.n ? `${s.good} von ${s.n} Entscheidungen waren gut.` : 'Noch nichts bewertet.'}</div>${wait(hs)}<div class="liste haende">${hs.map(h => { const b = Math.max(0, ...(h.v || []).map(d => d.loss)); return `<button data-hand="${h.h}"><span><b>Hand ${h.h}</b><small class="blatt2">${blatt(V.replay(h).hole[0])}</small></span><span class="rechts"><b>${chips(h.net)}</b>${h.v?.length ? tag(b) : '<small>nicht dran</small>'}</span></button>` }).join('')}</div>${btn(C.view() === 'poker' ? 'close' : 'plog', 'Zurück', 'm')}</div>`
+    return `<div class="pane dark ${C.L().land ? 'wide' : ''}"><h2>${hs[0]?.w ? 'Einspielen' : t?.m === 'frei' ? 'Freies Spiel' : t?.ab ? 'Abgebrochen' : t ? `Platz ${t.r} von ${t.n}` : 'Turnier'}</h2><div style="font-weight:600">${s.n ? `${s.good} von ${s.n} Entscheidungen waren gut.` : 'Noch nichts bewertet.'}</div>${wait(hs)}<div class="liste haende">${hs.map(h => { const b = Math.max(0, ...(h.v || []).map(d => d.loss)); return `<button data-hand="${h.h}"><span><b>Hand ${h.h}</b><small class="blatt2">${blatt(V.replay(h).hole[0])}</small></span><span class="rechts"><b>${chips(h.net)}</b>${h.v?.length ? tag(b) : '<small>nicht dran</small>'}</span></button>` }).join('')}</div>${btn(C.view() === 'poker' ? ui.zuEnd ? 'pend' : 'close' : 'plog', 'Zurück', 'm')}</div>`
   },
   pana() {
     const h = ui.hand, g = V.replay(h), v = h.v, n = p => nameIn(h.nm, p), bad = v?.filter(d => V.grade(d.loss)).length, one = (c, cls = '') => `<div class="${cls}">${cardFace(code(c))}</div>`
@@ -409,7 +422,7 @@ HIST.pelo = () => {
   return `<div class="pane dark ${C.L().land ? 'wide' : ''}"><h2>Wertung</h2><div class="res ${C.L().land ? 'wide' : ''}"><div class="res"><div class="elo"><b>${num(r)}</b><span>${e.n ? `${e.n} ${e.n === 1 ? 'Turnier' : 'Turniere'} gewertet${W.vorlaeufig(e) ? ', noch vorläufig' : ''}<br>Wahrscheinlich liegst du zwischen ${num(r - u)} und ${num(r + u)}.` : 'Startwert. Nach dem ersten Turnier geht es los.'}</span></div>
     ${l ? `<div>Zuletzt <b>${sgn(l.v)}</b>: ${sgn(l.p)} für den Platz, ${sgn(l.g)} für deine Entscheidungen.</div>` : ''}${h.length > 1 ? `<div><svg viewBox="0 0 300 94" role="img" aria-label="Verlauf der Wertung"><polyline points="${v.map((p, i) => `${X(i).toFixed(1)},${Y(p).toFixed(1)}`).join(' ')}" fill="none" stroke="var(--a)" stroke-width="2" stroke-linejoin="round"/><circle cx="294" cy="${Y(v.at(-1)).toFixed(1)}" r="4" fill="var(--a)"/></svg><div class="note" style="text-align:left">Deine letzten ${h.length} Turniere, von ${num(Math.min(...v))} bis ${num(Math.max(...v))}</div></div>` : ''}</div>
     <div class="res"><div class="board"><table>${reihe.map(([t, p, du]) => `<tr class="${du ? 'sum' : ''}"><td>${t}</td><td>${num(p)}</td></tr>`).join('')}</table></div>
-    <div><b>Platz:</b> Je mehr Gegner du hinter dir lässt und je stärker sie sind, desto mehr Punkte.</div><div><b>Entscheidungen:</b> Gute Züge bringen Punkte, auch wenn die Karten dagegen waren. So zählt Glück weniger.</div><div><b>Sicherheit:</b> Am Anfang springt die Zahl stark, später bewegt sie sich langsamer. Blitzturniere sagen weniger aus und zählen von selbst weniger.</div><div><b>Abbrechen</b> zählt, als wärst du als Nächster ausgeschieden. Einspielen zählt nicht. Ein Sieg kostet nie Punkte.</div></div></div>${btn(C.view() === 'poker' ? 'close' : 'pstats', 'Zurück', 'm')}</div>`
+    <div><b>Platz:</b> Je mehr Gegner du hinter dir lässt und je stärker sie sind, desto mehr Punkte.</div><div><b>Entscheidungen:</b> Gute Züge bringen Punkte, auch wenn die Karten dagegen waren. So zählt Glück weniger.</div><div><b>Sicherheit:</b> Am Anfang springt die Zahl stark, später bewegt sie sich langsamer. Blitzturniere sagen weniger aus und zählen von selbst weniger.</div><div><b>Was zählt:</b> „Turnier“ und „Blitz“, wenn du sie zu Ende spielst. Abbrechen kostet nichts, und ein Sieg bringt immer Punkte.</div></div></div>${btn('pzurueck', 'Zurück', 'm')}</div>`
 }
 const foesOf = g => upto(g.n).slice(1)
 
@@ -419,13 +432,14 @@ const RANG = [['Royal Flush', 'ST SJ SQ SK SA'], ['Straight Flush', 'H5 H6 H7 H8
 const RANGS = () => `<div>Oben gewinnt. Es zählen immer die besten fünf Karten aus deinen zwei und den fünf auf dem Tisch.</div><div class="prang">${RANG.map(([t, c]) => `<div><b>${t}</b><span>${c.split(' ').map(x => `<i class="t${x[0]}">${SYM[x[0]]}${label(x)}</i>`).join('')}</span></div>`).join('')}</div>`
 const HOW = `<div><b>Karten:</b> Du bekommst zwei verdeckte Karten. In die Mitte kommen nach und nach fünf offene für alle: erst drei, dann eine, dann noch eine.</div><div><b>Setzen:</b> Nach jedem Schritt gehst du mit, erhöhst oder steigst aus. Hat noch niemand gesetzt, kannst du kostenlos schieben.</div><div><b>Gewinnen:</b> Die beste Hand bekommt den Topf. Oder alle anderen steigen aus.</div><div><b>Blinds:</b> Zwei Spieler zahlen vor jeder Hand einen Pflichteinsatz. Er wandert reihum und steigt im Lauf des Turniers. „G“ markiert den Geber.</div><div><b>Chance:</b> So oft gewinnt deine Hand gegen zufällige Karten. Hat jemand hoch gesetzt, ist sie meist schlechter als angezeigt.</div><div><b>Schneller:</b> Ein Tipp auf den Tisch überspringt die Wartezeit.</div>`
 export const SHEETS = {
-  pwarm: () => `<div class="pane pap"><h2>Erst einspielen</h2><div>Die ersten ${L.WARM} Hände sind zum Kennenlernen: Die Gegner finden heraus, wie gut du spielst. Niemand scheidet aus, und es zählt noch nicht.</div><div>Danach beginnt das Turnier. Alle starten mit ${num(startChips())} Chips, und wer am Ende alle hat, gewinnt.</div>${btn('phow', 'So geht’s')}${btn('pstart', 'Einspielen', 'm')}${btn('close', 'Zurück')}</div>`,
-  pready: () => `<div class="pane dark"><h2>Eingespielt!</h2><div>Die Gegner sind jetzt auf dich eingestellt. Im Turnier starten alle mit ${num(startChips())} Chips, die Blinds steigen, und wer keine Chips mehr hat, ist raus.</div><div class="two">${btn('home', 'Startseite')}${btn('pstart', 'Turnier starten', 'm')}</div></div>`,
-  philfe: () => { const t = S.t, left = t.len - t.hand % t.len; return `<div class="pane pap"><h2>Was schlägt was?</h2>${RANGS()}<h2>So geht’s</h2>${HOW}<div><b>Gerade:</b> ${t.warm ? 'Einspielen, ' : ''}Hand ${t.hand + (t.done ? 0 : 1)}${t.warm ? ` von ${L.WARM}` : ''}. ${t.warm ? 'Die Blinds bleiben gleich.' : t.hand / t.len >= E.LEVELS.length - 1 ? 'Die Blinds steigen nicht mehr.' : `Die Blinds steigen in ${left} ${left === 1 ? 'Hand' : 'Händen'}.`} Gegner: ${LV[t.level]}.</div>${btn('close', 'Weiterspielen', 'm')}</div>` },
+  pwarm: () => `<div class="pane pap"><h2>Erst einspielen</h2><div>Die ersten ${L.WARM} Hände sind zum Kennenlernen: Die Gegner finden heraus, wie gut du spielst. Niemand scheidet aus, und es zählt noch nicht.</div><div>Danach beginnt das Turnier. ${spielart().text}</div>${btn('phow', 'So geht’s')}${btn('pstart', 'Einspielen', 'm')}${btn('close', 'Zurück')}</div>`,
+  pready: () => `<div class="pane dark"><h2>Eingespielt!</h2><div>Die Gegner sind jetzt auf dich eingestellt. Jetzt geht es richtig los: ${spielart().name}. ${spielart().text}</div><div class="two">${btn('home', 'Startseite')}${btn('pstart', 'Los geht’s', 'm')}</div></div>`,
+  philfe: () => { const t = S.t, left = t.len - t.hand % t.len; return `<div class="pane pap"><h2>Was schlägt was?</h2>${RANGS()}<h2>So geht’s</h2>${HOW}${MODI[t.m] && t.m !== 'turnier' && !t.warm ? `<div><b>${MODI[t.m].name}:</b> ${MODI[t.m].text}</div>` : ''}<div><b>Gerade:</b> ${t.warm ? 'Einspielen, ' : ''}Hand ${t.hand + (t.done ? 0 : 1)}${t.warm ? ` von ${L.WARM}` : ''}. ${offen(t) ? 'Die Blinds bleiben gleich.' : stand(t) >= E.LEVELS.length - 1 ? 'Die Blinds steigen nicht mehr.' : `Die Blinds steigen in ${left} ${left === 1 ? 'Hand' : 'Händen'}.`} Gegner: ${LV[t.level]}.</div>${btn('close', 'Weiterspielen', 'm')}</div>` },
   prank: () => `<div class="pane pap"><h2>Was schlägt was?</h2>${RANGS()}${btn('close', 'Alles klar', 'm')}</div>`,
-  phow: () => `<div class="pane dark"><h2>So geht’s</h2>${HOW}${btn('close', 'Alles klar', 'm')}</div>`,
-  pquit: () => `<div class="pane dark"><h2>Neu anfangen?</h2><div>${S.t?.warm ? 'Die laufende Einspielrunde' : 'Das laufende Turnier'} geht dabei verloren.${abbruch() ? ` Für die Wertung zählt es wie Platz ${amTisch(S.t)} von ${S.t.stacks.length}.` : ''}</div><div class="two">${btn('close', 'Abbrechen', 'm')}${btn('pstart', 'Neu starten', 'weg')}</div></div>`,
-  pend: () => { const t = S.t, o = all().sort((a, b) => t.rank[a] - t.rank[b]), me = t.rank[0]; return `<div class="pane dark"><h2>${me === 1 ? 'Turnier gewonnen!' : `Du bist ${PLACE[me]}`}</h2>${ruhig() ? '' : `<div class="trk pend">${foes().map(p => `<div>${who(IDS[p], t.rank[p] < me ? 'froh' : 'sauer', 'face')}</div>`).join('')}</div>`}<div class="board"><table>${o.map(p => `<tr class="${p ? '' : 'sum'}"><td>${t.rank[p]}. ${nameOf(p)}</td><td>${t.rank[p] === 1 ? 'alle Chips' : `raus in Hand ${t.outAt[p]}`}</td></tr>`).join('')}</table></div><div class="note">${S.stats.won} von ${S.stats.n} ${S.stats.n === 1 ? 'Turnier' : 'Turnieren'} gewonnen. Gegner: ${LV[t.level]}.</div>${t.wert ? `<button class="row" data-do="pelo"><span>Wertung ${num(t.wert.r)} <b class="plus">${sgn(t.wert.v)}</b><small>${sgn(t.wert.p)} für den Platz, ${sgn(t.wert.g)} für deine Entscheidungen</small></span><i class="pfeil"></i></button>` : ''}<div class="two">${btn('home', 'Startseite')}${btn('ptable', 'Alle Hände')}</div>${btn('pstart', 'Revanche', 'm')}</div>` },
+  phow: () => `<div class="pane dark"><h2>So geht’s</h2>${HOW}${btn('pzurueck', 'Alles klar', 'm')}</div>`,
+  pquit: () => `<div class="pane dark"><h2>Neu anfangen?</h2><div>${S.t?.warm ? 'Die laufende Einspielrunde geht' : frei(S.t) ? `Das freie Spiel endet mit ${sgn(S.t.bilanz)} Chips und geht` : 'Das laufende Spiel geht'} dabei verloren.${zaehlt(S.t) ? ' Für deine Wertung zählt es nicht, Punkte verlierst du keine.' : ''}</div><div class="two">${btn('close', 'Abbrechen', 'm')}${btn('pstart', 'Neu starten', 'weg')}</div></div>`,
+  pmodi: () => `<div class="pane dark ${C.L().land ? 'wide' : ''}"><h2>Spiel wählen</h2><div class="modi">${Object.entries(MODI).map(([k, m]) => `<button data-pmodus="${k}" class="${S.set.modus === k ? 'on' : ''}" aria-pressed="${S.set.modus === k}"><b>${m.name}</b><small>${m.text}</small></button>`).join('')}</div>${spielart().lang ? `<div><div class="lab">Länge: rund ${LEN[S.set.len][1]} Hände</div>${seg(Object.entries(LEN).filter(([k]) => +k !== BLITZ).map(([k, x]) => [k, x[0]]), S.set.len, 'plen')}</div>` : ''}<div class="note" style="text-align:left">Für deine Wertung zählen „Turnier“ und „Blitz“.</div>${btn('close', 'Fertig', 'm')}</div>`,
+  pend: () => { const t = S.t, pl = t.pl || t.rank, x = kopf(t) && kopfPunkte(t.ko, t.rank), o = all().sort((a, b) => pl[a] - pl[b]), me = pl[0]; return `<div class="pane dark"><h2>${me === 1 ? 'Gewonnen!' : `Du bist ${PLACE[me]}`}</h2>${ruhig() ? '' : `<div class="trk pend">${foes().map(p => `<div>${who(IDS[p], pl[p] < me ? 'froh' : 'sauer', 'face')}</div>`).join('')}</div>`}<div class="board"><table>${o.map(p => `<tr class="${p ? '' : 'sum'}"><td>${pl[p]}. ${nameOf(p)}</td><td>${x ? `${x[p]} ${x[p] === 1 ? 'Punkt' : 'Punkte'}` : t.rank[p] === 1 ? 'alle Chips' : `raus in Hand ${t.outAt[p]}`}</td></tr>`).join('')}</table></div><div class="note">${MODI[modus(t)].wert ? `${S.stats.won} von ${S.stats.n} ${S.stats.n === 1 ? 'Turnier' : 'Turnieren'} gewonnen. ` : `${MODI[modus(t)].name}, zählt nicht für die Wertung. `}Gegner: ${LV[t.level]}.</div>${t.wert ? `<button class="row" data-do="pelo"><span>Wertung ${num(t.wert.r)} <b class="plus">${sgn(t.wert.v)}</b><small>${sgn(t.wert.p)} für den Platz, ${sgn(t.wert.g)} für deine Entscheidungen</small></span><i class="pfeil"></i></button>` : ''}<div class="two">${btn('home', 'Startseite')}${btn('ptable', 'Alle Hände')}</div>${btn('pstart', 'Revanche', 'm')}</div>` },
   ...HIST
 }
 // Nur im laufenden Turnier; die Startseite legt die Staerke fuer das naechste fest
@@ -435,4 +449,3 @@ export const over = () => C.view() === 'poker' && !!S.t?.over && !!ui.res
 export function init(ctx) { C = ctx; restore() }
 export const unlearn = () => { S.skill = L.freshSkill(); S.known = false; save() }
 export const forget = () => { cache.clear(); $('#pbar').className = '' }
-DO.phow = () => C.sheet('phow')

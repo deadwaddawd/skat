@@ -7,7 +7,7 @@ const von = p => Math.max(0, Math.min(100, Math.round((p - 560) / 5.9))) // 100 
 export const zahl = x => von(staerke(x))
 export function lesen(hands, skill, form) {
   const z = { n: 0, dabei: 0, hoch: 0, einsatz: 0, raus: 0, setzt: 0, mit: 0 }, w = WO.map(() => ({ n: 0, s: 0 }))
-  for (const h of hands) {
+  for (const h of hands) { if (h.m) continue // „Alles oder nichts“ sagt nichts ueber die normale Spielweise
     let dran = false, dabei = false, hoch = false
     replay(h, (g, [a]) => { if (g.turn) return
       if (!g.street) { dran = true; if (a === 'raise') hoch = dabei = true; else if (a === 'call' && !legal(g, 0).check) dabei = true; return }

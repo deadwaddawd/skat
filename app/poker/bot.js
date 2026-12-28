@@ -12,16 +12,19 @@ const seen = new WeakMap(), strength = (g, st) => { let c = seen.get(g); if (!c)
 export const DEFAULT = { samples: 300, blur: .06, bluff: .06, real: [.8, .88, .94, 1], pos: .06, cold: .015, prior: 12, keep: .55, firm: .85, trap: .5, stake: .3, open: [0, .8, .5, .32, .22], limp: 0, gern: 0 } // dreist: Anteil Bluffs beim ersten Einsatz nach dem Flop, sonst wie bluff
 // Grundannahme je Lage: [Anteil Erhoehen, Anteil Mitgehen]. 0 = vor dem Flop, offen; 1 = vor dem Flop, erhoeht; 2 = danach, kein Einsatz; 3 = danach, Einsatz liegt
 const BASE = [[.2, .15], [.07, .17], [.38, .62], [.1, .42]]
+// nur: Es gibt bloss All-in oder Aussteigen, dafuer eigene Grundannahmen
+const NUR = [[.34, .01], [.1, .14], [.38, .62], [.1, .42]]
 const lage = (st, raised) => st ? (raised ? 3 : 2) : raised ? 1 : 0
 export function makeBot(opt = {}) {
   const P = { ...DEFAULT, ...opt }, rnd = P.rnd ?? Math.random, book = P.book ?? []
-  const page = q => book[q] ??= BASE.map(([r, c]) => [r * P.prior, c * P.prior, P.prior]), freq = (q, k) => { const [r, c, n] = page(q)[k]; return [r / n, c / n] }
+  const page = q => book[q] ??= (P.nur ? NUR : BASE).map(([r, c]) => [r * P.prior, c * P.prior, P.prior]), freq = (q, k) => { const [r, c, n] = page(q)[k]; return [r / n, c / n] }
   const S = (q, f) => 1 / (1 + Math.exp(-(q - (1 - f)) / P.blur)) // Wahrscheinlichkeit, dass die Hand zum besten Anteil f gehoert
   const walk = (g, fn) => g.hist.forEach((H, st) => { let raised = false; for (const e of H) { if (e.a === 'sb' || e.a === 'bb') continue; fn(e, st, lage(st, raised), H); if (e.a === 'raise') raised = true } })
   const bot = (g, me) => {
     const l = legal(g, me), st = g.street, now = strength(g, st), mine = g.hole[me], T0 = pot(g), foes = []
     for (let q = 0; q < g.n; q++) if (q !== me && !g.folded[q]) foes.push({ q, w: new Float32Array(M).fill(1), acted: false })
     walk(g, (e, s, k) => { const f = foes.find(x => x.q === e.p); if (!f) return; const [r, c] = freq(e.p, k), z = strength(g, s).q, bl = k === 2 ? P.dreist?.[s - 1] ?? P.bluff : P.bluff; if (s === st) { f.acted = true; if (e.a === 'raise') f.raised = true }
+      if (P.nur) { const a = r + c; for (let i = 0; i < M; i++) f.w[i] *= S(z[i], a) * (1 - P.bluff) + P.bluff * a + .005; return }
       for (let i = 0; i < M; i++) { const up = S(z[i], r); f.w[i] *= e.a === 'raise' ? up * (1 - bl) + bl * r + .005 : k === 2 ? 1 - P.trap * up : S(z[i], Math.min(1, r + c)) * (1 - P.trap * up) + .01 } })
     for (const f of foes) { let s = 0; f.cum = new Float64Array(M); f.up = new Float32Array(M); for (const i of now.o) { const w = A[i] === mine[0] || A[i] === mine[1] || B[i] === mine[0] || B[i] === mine[1] || g.board.includes(A[i]) || g.board.includes(B[i]) ? 0 : f.w[i]; f.up[i] = s + w / 2; f.cum[i] = 0; s += w; f.w[i] = w }
       let t = 0; for (let i = 0; i < M; i++) { t += f.w[i]; f.cum[i] = t; f.up[i] /= s } f.sum = t; const [r, c] = freq(f.q, st ? 3 : 1); f.stay = Math.min(.995, r + c); f.max = g.stacks[f.q] + g.paid[f.q]; f.paid = g.paid[f.q] }
@@ -29,11 +32,12 @@ export function makeBot(opt = {}) {
     const opts = [{ a: 'call', to: Math.min(g.bet, g.stacks[me] + g.paid[me]) }]
     if (l.min !== null) { const base = T0 + l.cost, sizes = st ? [.4, .7, 1.1].map(x => g.bet + x * base) : g.raises ? [g.bet * 2.6, g.bet * 3.4] : [2.3, 3].map(x => (x + g.hist[0].filter(e => e.a === 'call').length) * g.bb), top = l.max
       for (let to of sizes) { to = Math.max(l.min, Math.round(to / 5) * 5); if (to < top * .6) opts.push({ a: 'raise', to }) } if (top < 25 * g.bb || top < 2.5 * base) opts.push({ a: 'raise', to: top }) }
-    for (const o of opts) { o.ev = 0; const more = o.to - g.bet, big = st ? more / (T0 + l.cost + more) / .4 : Math.max(.6, (o.to / Math.max(3 * g.bb, g.bet)) ** .45); o.stay = foes.map(f => f.acted || o.a === 'raise' || g.bet > f.paid ? (more <= 0 ? (f.acted && f.paid >= g.bet ? 1 : 1 - (1 - f.stay ** Math.max(.6, big)) * (f.paid >= g.bet ? 0 : 1)) : Math.max(f.stay ** big, f.raised ? Math.max(.35, P.firm - .12 * big) : 0, f.acted && f.paid > g.bb ? P.keep * f.stay ** (big / 3) : 0)) : 1) }
+    if (P.nur) { opts.length = 0; opts.push(l.min === null ? { a: 'call', to: Math.min(g.bet, g.stacks[me] + g.paid[me]) } : { a: 'raise', to: l.max }) }
+    for (const o of opts) { o.ev = 0; const more = o.to - g.bet, big = P.nur ? 1 : st ? more / (T0 + l.cost + more) / .4 : Math.max(.6, (o.to / Math.max(3 * g.bb, g.bet)) ** .45); o.stay = foes.map(f => f.acted || o.a === 'raise' || g.bet > f.paid ? (more <= 0 ? (f.acted && f.paid >= g.bet ? 1 : 1 - (1 - f.stay ** Math.max(.6, big)) * (f.paid >= g.bet ? 0 : 1)) : Math.max(f.stay ** big, f.raised ? Math.max(.35, P.firm - .12 * big) : 0, f.acted && f.paid > g.bb ? P.keep * f.stay ** (big / 3) : 0)) : 1) }
     // Eroeffnen vor dem Flop nur mit den besten Haenden, je nachdem, wie viele noch nach ihm dran sind; sonst zu viele schwache Haende
     // gern: Aufschlag in Big Blinds fuers Mitgehen, solange es wenig kostet; limp: Anteil der Haende, die dafuer ueberhaupt in Frage kommen
     const cheap = !st && l.cost > 0 && l.cost <= 3 * g.bb && l.cost <= .06 * g.stacks[me]
-    if (!st && !g.raises && P.open) { let after = 0; for (let i = 1; i < g.n; i++) { const q = (me + i) % g.n; if (!g.folded[q] && !g.acted[q]) after++ } const q = now.q[ID[mine[0] * 52 + mine[1]]], in_ = g.hist[0].some(e => e.a === 'call')
+    if (!st && !g.raises && P.open && !P.nur) { let after = 0; for (let i = 1; i < g.n; i++) { const q = (me + i) % g.n; if (!g.folded[q] && !g.acted[q]) after++ } const q = now.q[ID[mine[0] * 52 + mine[1]]], in_ = g.hist[0].some(e => e.a === 'call')
       if (q < 1 - (in_ ? .3 : P.open[Math.min(4, after)] ?? .2)) { opts.length = 1; if (!l.check && q < 1 - Math.max(in_ ? .5 : 0, cheap ? P.limp : 0)) return bot.last = { opts, win: { a: 'fold', ev: 0 } }, ['fold'] } }
     const need = 5 - g.board.length, h = [...g.board, 0, 0, 0, 0, 0, 0, 0].slice(0, 7), used = new Uint8Array(52), pick = foes.map(() => 0), val = foes.map(() => 0)
     const late = foes.every(f => (f.q - g.button + g.n - 1) % g.n < (me - g.button + g.n - 1) % g.n), R = P.real[st] + (late ? P.pos : -P.pos / 2)
