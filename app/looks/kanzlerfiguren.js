@@ -55,10 +55,10 @@ function haende({ y, s = 1, o, w = 4.5, c = R, c1 = R1 }) {
 }
 const arm = both(p('M113 311C86 326 62 372 42 412C31 436 38 456 58 463L88 474Q97 448 90 422C104 394 116 364 124 336Z', R, o, 6) + l('M106 332C90 350 76 378 64 402', R2, 6, 'opacity=".8"') + l('M50 432Q62 434 72 428M54 446Q64 446 72 441', R1, 3.2) + p('M84 421L93 419Q101 446 93 475L83 472Q91 446 84 421Z', '#fff8ec', o, 3.6))
 const bauch = c => `<g transform="translate(34 88) scale(.83 .84)">${body({ o, w: 6, arms: false, buttons: c ? [] : [346] }) + chain(262, 32, 20, 9, '#f1e7d6', '#b9a588')}</g>`
-const merkel = m => (bauch(0) + `<g transform="translate(-12.06 -14) scale(1.06)">${head({ o, m })}</g>` + haende({ y: 440, s: .98, o }) + arm)
-// ---------- Merz ----------
+const figurA = m => (bauch(0) + `<g transform="translate(-12.06 -14) scale(1.06)">${head({ o, m })}</g>` + haende({ y: 440, s: .98, o }) + arm)
+// ---------- C ----------
 const G = '#82786c', G1 = '#544b42', G2 = '#a89e91', N = '#3c529c', N1 = '#26366f', N2 = '#5a73bf'
-function merzkopf(m) {
+function kopfC(m) {
   const rim = `<ellipse cx="163" cy="180" rx="27" ry="25" fill="#fff" fill-opacity=".14" stroke="#1b1a20" stroke-width="4.8"/>`
   return both(el(120, 194, 17, 33, S, o, 5) + l('M113 180Q124 178 123 196Q121 210 116 212', S2, 3))
   + p('M122 118C121 170 127 214 141 248C149 282 170 304 201 304C232 304 253 282 261 248C275 214 281 170 280 118C276 58 246 34 201 34C156 34 126 58 122 118Z', S, o, 5)
@@ -76,16 +76,16 @@ function merzkopf(m) {
   + both(p('M121 168C113 140 116 112 125 92C124 118 124 146 127 168Z', G2, null, 0, 'opacity=".9"') + l('M122 118l-1 9M126 100l-3 8M131 86l-4 8M139 72l-5 7M149 60l-6 6M161 50l-7 4M174 43l-7 3M121 138l0 9M123 156l1 8M130 100l-2 6M140 84l-4 6M154 64l-5 5M168 52l-6 3', G1, 2.6) + l('M190 40l-1 7M192 54l1 8M197 68l2 7M183 46l-3 5', G1, 2.6)) + l('M201 38v8M201 54v8', G1, 2.6)
 }
 const deckel = `<g transform="translate(246 424) rotate(-7)"><rect x="-47" y="-45" width="94" height="90" rx="15" fill="#f7ecd2" stroke="${o}" stroke-width="5"/><rect x="-38" y="-36" width="76" height="72" rx="9" fill="none" stroke="#c8963e" stroke-width="3"/><text y="-14" font-size="15" font-weight="700" text-anchor="middle" fill="#8c3b2a" font-family="Barlow Semi Condensed">STEUER</text>` + l('M-27-3H27M-27 9H12M-27 24Q-8 18 2 23T27 20', '#4a5a86', 3) + '</g>'
-const merz = m => (p('M166 262H236V330L201 366L166 330Z', S1, o, 6)
+const figurC = m => (p('M166 262H236V330L201 366L166 330Z', S1, o, 6)
   + p('M150 306C122 320 84 322 66 344C46 372 40 450 36 546H366C362 450 356 372 336 344C318 322 280 320 252 306L201 420Z', N, o, 6) + p('M166 306L150 316L201 432L252 316L236 306L201 344Z', '#fffdf8', o, 4.5) + p('M166 300L150 314L176 352L201 336L226 352L252 314L236 300L201 334Z', '#fffdf8', o, 4.5) + p('M190 340L201 334L212 340L209 356L220 424L201 452L182 424L193 356Z', '#3b9bcb', o, 4.5) + l('M191 388L210 372M187 414L214 392M194 432L216 414', '#bfe3f3', 4, 'stroke-dasharray="1 7"')
   + p('M150 312L128 336L132 372L150 376L201 474L193 420ZM252 312L274 336L270 372L252 376L201 474L209 420Z', N2, o, 5) + l('M201 474V546', N1, 4) + `<circle cx="188" cy="502" r="6" fill="${N1}"/>` + l('M88 404C94 450 94 500 92 546', N1, 5) + l('M58 380C50 420 48 460 46 500', N2, 7, 'opacity=".7"') + p('M92 396L128 388L130 400L94 408Z', '#fffdf8', o, 3.6)
   // Arm mit Bierdeckel
   + p('M282 396C304 388 326 398 330 422C334 448 318 470 294 474C276 474 270 452 270 430Z', S, o, 5) + deckel + p('M322 446C312 440 304 430 292 424C280 418 270 414 263 419C258 425 263 432 271 435C282 440 288 452 300 462Z', S, o, 4.5) + l('M267 422Q273 421 278 425', HI, 4)
   + p('M336 344C362 372 380 424 384 470C384 498 364 512 342 506L290 484Q306 456 324 432L330 424Z', N, o, 6) + p('M284 478Q300 450 321 424L331 431Q311 458 295 487Z', '#fffdf8', o, 4) + l('M352 392C362 420 368 446 370 468', N2, 7, 'opacity=".7"') + l('M344 474Q352 470 356 462M334 466Q342 462 346 454', N1, 3.4)
-  + `<g transform="translate(-18 -14) scale(1.09)">${merzkopf(m)}</g>`)
-// ---------- Scholz ----------
+  + `<g transform="translate(-18 -14) scale(1.09)">${kopfC(m)}</g>`)
+// ---------- B ----------
 const D0 = '#22304f', D1 = '#131c33', D2 = '#3d5080', HG = '#8b8379'
-function scholzkopf(m) {
+function kopfB(m) {
   const eng = m === 'froh' ? '' : 'transform="translate(0 40) scale(1 .78)"'
   return both(el(115, 194, 19, 36, S, o, 5) + l('M107 178Q120 176 118 194Q116 212 110 214', S2, 3))
   + p('M117 122C116 172 121 214 133 246C145 284 170 304 201 304C232 304 257 284 269 246C281 214 286 172 285 122C284 56 246 26 201 26C156 26 118 56 117 122Z', S, o, 5)
@@ -102,13 +102,13 @@ function scholzkopf(m) {
 }
 const griff = both(p('M84 440C84 426 96 420 110 422L140 426C150 428 150 440 141 442C150 446 148 457 139 457C146 462 142 471 134 470C138 476 133 483 126 481L98 478C86 474 82 458 84 440Z', S, o, 4.5) + l('M141 442L118 440M139 457L116 455M134 470L114 468', o, 3.2) + l('M98 430Q112 428 124 430', HI, 4.5))
 const ordner = `<g transform="rotate(-2 201 460)"><rect x="100" y="368" width="202" height="190" rx="9" fill="#5b6472" stroke="${o}" stroke-width="6"/><path d="M103 378h23v176h-23Z" fill="#424955"/><path d="M127 371V552" stroke="${o}" stroke-width="3.5"/><rect x="138" y="377" width="152" height="42" rx="5" fill="#fffaf0" stroke="${o}" stroke-width="4"/><text x="214" y="409" font-size="31" font-weight="700" text-anchor="middle" fill="#8c2f2a" font-family="Barlow Semi Condensed" textLength="134" lengthAdjust="spacingAndGlyphs">CUM-EX</text><g transform="translate(-13 -40) rotate(7 214 512)"><rect x="188" y="484" width="54" height="52" rx="3" fill="#ffe066" stroke="${o}" stroke-width="3.6"/><text x="215" y="526" font-size="42" font-weight="700" text-anchor="middle" fill="#2b4a86" font-family="Patrick Hand">?</text></g></g>`
-const scholz = m => (p('M160 262H242V340L201 380L160 340Z', S1, o, 6) + p('M170 330Q201 350 232 330V306H170Z', S2, null, 0, 'opacity=".4"')
+const figurB = m => (p('M160 262H242V340L201 380L160 340Z', S1, o, 6) + p('M170 330Q201 350 232 330V306H170Z', S2, null, 0, 'opacity=".4"')
   + p('M148 304C118 320 78 322 60 346C42 374 36 450 32 546H370C366 450 360 374 342 346C324 322 284 320 254 304L201 440Z', D0, o, 6) + p('M160 308L148 318L190 440H212L254 318L242 308L201 368Z', '#fffdf8', o, 4.5) + p('M160 298L144 312L172 358L201 366L176 326ZM242 298L258 312L230 358L201 366L226 326Z', '#fffdf8', o, 4.5) + l('M201 368V420', '#c9c2b4', 3)
   + p('M146 312L120 336L124 372L144 376L188 450L194 424ZM256 312L282 336L278 372L258 376L214 450L208 424Z', D2, o, 5)
   + ordner + both(p('M70 340C48 362 30 420 26 462C24 492 44 506 66 500L98 486Q86 456 92 424L84 420C92 398 98 380 100 360Z', D0, o, 6) + p('M88 420L98 419Q92 452 104 485L93 489Q81 454 88 420Z', '#fffdf8', o, 3.6) + l('M56 372C46 402 40 430 38 454', D2, 7, 'opacity=".7"') + l('M46 474Q58 474 66 468M52 486Q62 484 68 480', D1, 3.2)) + griff
-  + `<g transform="translate(-18 -10) scale(1.09)">${scholzkopf(m)}</g>`)
+  + `<g transform="translate(-18 -10) scale(1.09)">${kopfB(m)}</g>`)
 
 // In das gemeinsame Feld von 200 x 200
 const feld = f => m => `<g transform="translate(19.6 -2) scale(.4)">${f(m)}</g>`
-export const figur = { mia: feld(merkel), otto: feld(scholz), lena: feld(merz) }
+export const figur = { mia: feld(figurA), otto: feld(figurB), lena: feld(figurC) }
 export const kopf = () => head({ o, m: 'ruhig' })

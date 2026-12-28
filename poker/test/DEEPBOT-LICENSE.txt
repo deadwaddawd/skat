@@ -1,3 +1,5 @@
+Gewichte *.bin aus https://github.com/tamlhp/deepbot-poker (Apache-2.0), aus den .pkl-Dateien in reine Float32-Zahlen umgewandelt. deepbot.js ist ein Nachbau.
+
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
