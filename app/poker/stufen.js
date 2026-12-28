@@ -6,7 +6,8 @@ export const freshSkill = () => ({ sum: 1.4, n: 20, swing: 0 }) // Annahme zu Be
 export const WARM = 12, WARM_X = .8, warmSkill = () => ({ sum: .21, n: 3, swing: 0 }), ENOUGH = 45
 export const cleanSkill = s => s && [s.sum, s.n, s.swing].every(Number.isFinite) && s.n > 0 ? { sum: Math.max(0, s.sum), n: s.n, swing: Math.max(-.3, Math.min(.3, s.swing)) } : freshSkill()
 export const learn = (s, loss) => { const k = s.n > 150 ? .99 : 1; s.sum = s.sum * k + loss; s.n = s.n * k + 1 }
-export const placed = (s, place) => { s.swing = Math.max(-.3, Math.min(.3, s.swing + [0, -.12, 0, .04, .08][place])) }
+// n Spieler am Tisch: Ein Sieg zaehlt mehr, je mehr mitspielen; das erste Drittel dahinter ist neutral, der letzte Platz macht es am meisten leichter
+export const placed = (s, place, n = 4) => { s.swing = Math.max(-.3, Math.min(.3, s.swing + (place === 1 ? -.03 * n : Math.max(0, (place - 1) / (n - 1) - 1 / 3) * .12))) }
 export const weak = (level, s) => FIX[level] ?? Math.max(0, Math.min(1.8, .5 + 12 * s.sum / s.n + s.swing))
 // Solange Mitgehen wenig kostet, bleiben die Bots oefter dabei (limp, gern); sonst sitzt du fast immer nur einem gegenueber
 export const options = x => ({ cold: .015 + .335 * x, noise: .06 + 1.2 * x, limp: .75, gern: .5 })

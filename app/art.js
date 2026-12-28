@@ -1,6 +1,7 @@
 // Gezeichnete Figuren, Karten und Wirtshaus. Alles eigene SVG-Grafik.
 // ---------- Gesichter ----------
 import { karte } from './looks/basis.js'
+import { GAESTE } from './looks/gaeste.js'
 const INK='#2a1d1a'
 function face(m,o={}){const y=o.y||94,dx=o.dx||19,c=o.brow||INK,w=o.bw||4.5,e=[]
  const L=100-dx,R=100+dx
@@ -45,7 +46,10 @@ fuchs:()=>`<path d="M100 60Q52 66 34 24q-20 14-14 44q-12 0-8 12" fill="#6b3f95"/
 let Q=null,QT=null,QH='',cache={}
 export function useLook(p,t,h){Q=p;QT=t;QH=h;cache={}}
 const keep=(k,f)=>cache[k]??=f()
-const pic=(P,n,m)=>P?(n==='fuchs'?P.tier():P.figur[n](m)):CH[n](m)
+// Gaeste: gast0 bis gast2, nur beim Poker mit mehr als drei Gegnern
+const look=()=>document.getElementById('app')?.dataset.look
+export const gast=n=>(GAESTE[look()]||GAESTE.wirtshaus)[n]
+const pic=(P,n,m)=>n.startsWith('gast')?gast(+n[4])[1](m):P?(n==='fuchs'?P.tier():P.figur[n](m)):CH[n](m)
 export const who=(n,m='ruhig',s='',st='',P=Q)=>`<svg viewBox="0 0 200 200" class="${s}" style="${st}">${pic(P,n,m)}</svg>`
 // ---------- Bildkarten: oben Figur, unten gespiegelt ----------
 function court(r,k){const red='hd'.includes(k),A=red?'#c42b27':'#26415e',B='#e4aa33',S='#f6cfae',H={h:'#c98a35',d:'#8c4a22',s:'#2e2630',c:'#6a4327'}[k]
