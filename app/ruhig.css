@@ -137,4 +137,7 @@ button:focus-visible{outline:2.5px solid var(--a);outline-offset:2px}
 @media (max-width:360px){.altd{grid-template-columns:1fr 1fr}}
 #poker[data-land="1"] .own span{max-width:11.4rem;white-space:normal;text-align:center;text-wrap:balance}
 .seg [data-plvt]{flex:1 1 auto;padding:2px 4px}
+.elo{display:flex;align-items:center;gap:16px}.elo b{font-size:2.9rem;line-height:1;letter-spacing:-.03em}.wert{position:absolute;left:50%;bottom:0;transform:translate(-50%,50%);min-height:44px;min-width:9rem;font-size:.95rem;font-weight:500;color:var(--dim);white-space:nowrap;gap:.4em;z-index:1}.wert b{color:var(--ink);font-weight:600}.wert:before{content:"";position:absolute;inset:7px 0;border-radius:99px;border:1.5px solid var(--rim);background:var(--bg);z-index:-1}
 #start.ein .st>*{animation:da .3s backwards ease-out!important;animation-delay:0s!important}@keyframes da{from{opacity:0}}
+.quer .stisch:has(.wert){height:min(100% - 3.9rem,14rem);margin-bottom:1.5rem}
+[data-look=ruhig] #poker[data-land="1"] #praise{padding-top:5px;gap:0}[data-look=ruhig] #poker[data-land="1"] #einsatz{height:26px}[data-look=ruhig] #poker[data-land="1"] #praise .row2{min-height:0;line-height:1.1}

@@ -2,12 +2,13 @@
 import { start, act, legal, pot, live } from './engine.js'
 import { rate, kind } from './hand.js'
 import { makeBot } from './bot.js'
-import { JUDGE } from './stufen.js'
+import { JUDGE, urteil } from './stufen.js'
 
 // ---------- Haende ----------
 export const MAX = 200, TOURS = 60
-export const freshLog = () => ({ v: 1, hands: [], tours: [] })
-export function cleanLog(r) { const ok = a => Array.isArray(a) ? a : []; return { v: 1, hands: ok(r?.hands).filter(h => { try { return !!replay(h).over } catch (e) { return false } }).slice(-MAX), tours: ok(r?.tours).filter(t => Number.isFinite(t?.id) && Number.isFinite(t.n)).slice(-TOURS) } }
+const URTEIL = 2 // hochzaehlen, wenn sich die Bewertung aendert: dann werden gemerkte Haende neu bewertet
+export const freshLog = () => ({ v: 1, j: URTEIL, hands: [], tours: [] })
+export function cleanLog(r) { const ok = a => Array.isArray(a) ? a : []; return { v: 1, j: URTEIL, hands: ok(r?.hands).filter(h => { try { if (r.j !== URTEIL) h.v = null; return !!replay(h).over } catch (e) { return false } }).slice(-MAX), tours: ok(r?.tours).filter(t => Number.isFinite(t?.id) && Number.isFinite(t.n)).slice(-TOURS) } }
 // Eine Hand kurz gefasst: Stapel, Karten und Zuege reichen, um sie nachzuspielen. bk ist das Buch der Bots in diesem Moment
 export const record = (t, g, nr) => ({ d: Date.now(), t: t.id, h: nr, w: t.warm ? 1 : 0, s: t.before.slice(), b: g.button, sb: g.sb, an: g.ante, c: g.deck.slice(0, 2 * g.n + 5), a: g.hist.flat().filter(e => e.a !== 'sb' && e.a !== 'bb').map(e => e.a === 'fold' ? 'f' : e.a === 'raise' ? e.to : 'c'), bk: Array.from(t.book, q => q ? q.map(z => z.map(x => Math.round(x * 100) / 100)) : null), net: g.won[0] - g.put[0], v: null })
 export function replay(r, on) {
@@ -22,19 +23,22 @@ export const GUT = .05, grade = l => l < GUT ? 0 : l < .12 ? 1 : l < .25 ? 2 : 3
 export function analyse(r, opt = {}) {
   const J = makeBot({ ...JUDGE, samples: 1200, ...opt, book: r.bk.map(q => q && q.map(z => z.slice())) }), out = []
   replay(r, (g, m) => { if (g.turn) return
-    const l = legal(g, 0), loss = J.loss(g, 0, m), { win, eq } = J.last
-    out.push({ st: g.street, a: m[0], to: m[1] ?? 0, b: win.a, bt: win.to ?? 0, loss: Math.round(loss * 1000) / 1000, eq: eq === undefined ? null : Math.round(eq * 100), cost: l.cost, pot: pot(g), max: g.stacks[0] + g.paid[0], bet: g.bet, n: live(g) - 1 }) })
+    const l = legal(g, 0), { loss, win, eq } = urteil(J, g, 0, m)
+    const d = { st: g.street, a: m[0], to: m[1] ?? 0, b: win.a, bt: win.to ?? 0, loss: Math.round(loss * 1000) / 1000, eq: eq === undefined ? null : Math.round(eq * 100), cost: l.cost, pot: pot(g), max: g.stacks[0] + g.paid[0], bet: g.bet, n: live(g) - 1, up: g.raises ? 1 : 0 }; out.push(d) })
   return out
 }
 // Art des Fehlers: wofuer steht er im Ueberblick?
 export const KINDS = { lose: ['Zu oft dabei', 'Steig öfter aus, wenn deine Chance kleiner ist als der Preis fürs Mitgehen.'], raus: ['Zu früh raus', 'Bleib öfter dabei, wenn Mitgehen im Vergleich zum Topf wenig kostet.'], brav: ['Zu zaghaft', 'Setz öfter selbst, wenn du vorn liegst. Sonst sehen die anderen günstig weitere Karten.'], wild: ['Zu forsch', 'Setz weniger, wenn nur bessere Hände mitgehen würden.'], maß: ['Falsche Höhe', 'Die Idee stimmt oft, aber der Einsatz ist zu klein oder zu groß.'] }
 export const art = d => d.a === 'fold' ? 'raus' : d.b === 'fold' ? (d.a === 'raise' ? 'wild' : 'lose') : d.b === 'raise' ? (d.a === 'raise' ? 'maß' : 'brav') : 'wild'
 export const zug = (a, to, d) => a === 'fold' ? 'Aussteigen' : a === 'raise' ? (to >= d.max ? 'All-in' : `${d.bet ? 'Erhöhen auf' : 'Setzen:'} ${to.toLocaleString('de-DE')}`) : d.cost ? `Mitgehen, ${d.cost.toLocaleString('de-DE')}` : 'Schieben'
+// Faellt die Chance in derselben Runde stark, liegt das am Einsatz der Gegner und nicht an den Karten
+export const sturz = (vor, d) => vor && vor.st === d.st && vor.eq !== null && d.eq !== null && vor.eq - d.eq >= 15 ? `Vorher waren es etwa ${vor.eq} %. Wer so erhöht, hat aber fast immer eine starke Hand, deshalb sinkt deine Chance trotz gleicher Karten.` : ''
 export function why(d) {
   const f = x => x.toLocaleString('de-DE'), need = Math.ceil(100 * d.cost / (d.pot + d.cost)), k = art(d)
   if (d.eq === null) return 'Diese Starthand ist zu schwach. Auf Dauer verliert sie Chips, auch wenn es wenig kostet.'
   if (k === 'lose') return d.eq < need ? `Im Topf lagen ${f(d.pot)}, du hast ${f(d.cost)} dafür bezahlt. Das lohnt sich ab ${need} % Gewinnchance, du hattest etwa ${d.eq} %.` : `Deine Chance war etwa ${d.eq} %. Das klingt genug, aber es kommen meist noch weitere Einsätze dazu.`
   if (k === 'raus') return d.b === 'raise' ? (d.eq >= 50 ? `Du warst mit etwa ${d.eq} % im Vorteil. Das war gut genug, um selbst zu setzen.` : `Deine Chance war etwa ${d.eq} %. Mit einem Einsatz hättest du oft alle zum Aussteigen gebracht.`) : d.eq >= need ? `Im Topf lagen ${f(d.pot)}, Mitgehen kostete ${f(d.cost)}. Dafür reichen ${need} % Gewinnchance, du hattest etwa ${d.eq} %.` : `Deine Chance war etwa ${d.eq} %, und der Preis dafür war günstig.`
+  if (k === 'brav' && !d.st && !d.up) return `Das ist eine starke Starthand: etwa ${d.eq} % Chance bei ${d.n === 1 ? 'einem Gegner' : `${d.n} Gegnern`}. Ein Einsatz macht den Topf größer, solange du vorn liegst.`
   if (k === 'brav') return d.eq >= 50 ? `Du warst mit etwa ${d.eq} % im Vorteil. Bei einem Einsatz zahlen auch schwächere Hände mit.` : 'Bei einem Einsatz steigen hier viele aus. So gewinnst du den Topf öfter, auch ohne die beste Hand.'
   if (k === 'wild' && d.b === 'fold') return `Deine Chance war nur etwa ${d.eq} %. Dafür war der Einsatz zu teuer.`
   if (k === 'wild') return `Bei diesem Einsatz gehen vor allem bessere Hände mit. Deine Chance war etwa ${d.eq} %.`

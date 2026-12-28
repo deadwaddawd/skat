@@ -4,7 +4,7 @@ const [, , sec, seed, a, alt, mit] = process.argv, H = JSON.parse(a); let s = +s
 let n = 0, w = 0; const at = [0, 10, 25, 40], X = at.map(() => []), t0 = Date.now()
 while (Date.now() - t0 < sec * 1000) {
   const sk = { sum: alt * 100, n: 100, swing: 0 }, form = L.freshForm(), book = []; let x = L.weak('auto', sk), h = 0, one = makeBot({ rnd, ...L.options(x), book }); X[0].push(x)
-  const me = makeBot({ rnd, ...H }), judge = makeBot({ ...L.JUDGE, rnd, book }), bot = (g, p) => one(g, p), ich = (g, p) => { const m = me(g, p), l = judge.loss(g, p, m); L.learn(sk, l); L.learn(form, l); return m }
+  const me = makeBot({ rnd, ...H }), judge = makeBot({ ...L.JUDGE, rnd, book }), bot = (g, p) => one(g, p), ich = (g, p) => { const m = me(g, p), l = L.urteil(judge, g, p, m).loss; L.learn(sk, l); L.learn(form, l); return m }
   ich.see = g => { me.see(g); one.see(g); h++; if (+mit) { x = L.nach(x, sk, form); one = makeBot({ rnd, ...L.options(x), book }) } const i = at.indexOf(h); if (i > 0) X[i].push(x) }
   const r = tournament({ bots: [ich, bot, bot, bot], per: 12, stack: 1500, rnd }); n++; w += r.rank[0] === 1
 }

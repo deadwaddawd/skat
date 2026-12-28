@@ -13,7 +13,7 @@ import { freshStats, cleanStats, FEATS, countGame, countMatch } from './stats.js
 import { freshNotes, cleanNotes, takeNotes, noteBid, niveau, opponent, partner, fixed, read } from './notes.js'
 import { brain, ask, loadBrain, vorrat } from './brain.js'
 const MODELLE = ['D', 'G', 'N'].flatMap(g => [0, 1, 2].map(i => `${g}_${i}`))
-import { SYMBOLE, LANG, sauber, nameVon, symbolVon, bild, alsText, anwenden, link, ausLink, fest, apfel } from './symbol.js'
+import { SYMBOLE, NAME, LANG, sauber, nameVon, symbolVon, bild, alsText, anwenden, link, ausLink, fest, apfel, uhrPlatz } from './symbol.js'
 import * as P from './poker.js'
 import { VERSIONS, VERSION } from './version.js'
 
@@ -21,7 +21,7 @@ const $ = s => document.querySelector(s), app = $('#app'), KEY = 'stammtisch.v1'
 const LEVELS = ['auto', 'leicht', 'mittel', 'schwer'], LNAME = { auto: 'Automatisch', leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' }
 const fresh = () => ({
   v: 1, opp: ['lena', 'otto'], level: { mia: 'auto', otto: 'auto', lena: 'auto' }, match: null, stats: freshStats(), notes: freshNotes(),
-  set: { len: 12, seeger: false, four: false, help: true, eyes: false, calm: false, one: false, farbe: 'gruen', symbol: 'fuchs', titel: '', dunkel: false, neu: false, contra: false, bock: false, ramsch: 0, sound: true, buzz: true },
+  set: { len: 12, seeger: false, four: false, help: true, eyes: false, calm: false, one: false, farbe: 'gruen', zeichen: '', titel: '', uhr: true, dunkel: false, neu: false, contra: false, bock: false, ramsch: 0, sound: true, buzz: true },
   dev: { on: false, level: 80, tip: true, auto: false, speed: 1, mins: 1, code: '', count: false, fix: false, opp: 60, look: '' }, namen: namen(3)
 })
 let S = fresh(), neuer = null
@@ -37,6 +37,7 @@ function restore(raw) {
   for (const k in s.level) if (!LEVELS.includes(s.level[k])) s.level[k] = 'auto'
   if (s.match && !(s.match.g?.hands?.length === 3 && s.match.seats?.length === 3)) s.match = null
   if (!FARBEN[s.set.farbe]) s.set.farbe = 'gruen'
+  if ('symbol' in s.set) { if (s.set.symbol !== 'fuchs' || s.set.titel) s.set.zeichen = s.set.symbol; delete s.set.symbol } // Version 17: Fuchs war dort nur voreingestellt
   if (!LOOKS.some(l => l[0] === s.dev.look)) s.dev.look = ''
   delete s.set.look // bis Version 14 stand hier das Design; die alten gibt es jetzt nur im Testmodus
   if (!gutNamen(s.namen, 3)) s.namen = d.namen
@@ -334,7 +335,9 @@ async function help() {
 
 // ---------- Anzeige ----------
 let L = {}
+const melder = document.createElement('i'); melder.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;width:1px;height:env(safe-area-inset-top,0px)'; app.append(melder)
 function measure() {
+  const wurzel = document.documentElement.style; wurzel.setProperty('--uhr', '0px'); const gemeldet = melder.offsetHeight; ui.uhr = uhrPlatz(gemeldet, app.clientHeight > app.clientWidth); wurzel.setProperty('--uhr', (S.set.uhr ? ui.uhr : 0) + 'px')
   const W = app.clientWidth, H = app.clientHeight, cs = getComputedStyle(document.documentElement), px = n => { const d = document.createElement('i'); d.style.cssText = `position:absolute;width:var(${n})`; app.append(d); const v = d.offsetWidth; d.remove(); return v }
   const land = W > H * 1.05, safe = { t: px('--top'), b: px('--bot'), l: px('--lft'), r: px('--rgt') }
   const u = land ? Math.max(.72, Math.min(1.5, Math.min((W - safe.l - safe.r) / 860, H / 420))) : Math.max(.78, Math.min(1.5, Math.min(W / 412, H / 780)))
@@ -649,7 +652,7 @@ const SHEETS = {
     const o = S.set, seg = (l, key, a) => `<div><div class="lab">${l}</div><div class="seg">${a.map(([v, t]) => `<button class="${o[key] === v ? 'on' : ''}" data-set="${key}" data-val='${JSON.stringify(v)}'>${t}</button>`).join('')}</div></div>`
     const tg = (l, n, key) => `<button class="row ${o[key] ? 'on' : ''}" data-set="${key}" data-val="${!o[key]}" aria-pressed="${o[key]}"><span>${l}<small>${n}</small></span><i class="tg"></i></button>`
     if (which === 'rules') return `<div class="pane pap"><div><h2>Hausregeln</h2><div class="hand" style="color:var(--red)">An diesem Tisch gilt:</div></div>${seg('Länge der Partie', 'len', [[3, '3'], [12, '12'], [24, '24'], [36, '36 Spiele']])}${seg('Abrechnung ' + wo('seeger', 'Was ist das?'), 'seeger', [[false, 'Einfach'], [true, 'Seeger-Fabian']])}${seg('Kontra und Re ' + wo('kontra', 'Was ist das?'), 'contra', [[false, 'Aus'], [true, 'Erlaubt']])}${seg('Bockrunden ' + wo('bock', 'Was ist das?'), 'bock', [[false, 'Aus'], [true, 'An']])}${seg('Ramsch ' + wo('ramsch', 'Was ist das?'), 'ramsch', [[0, 'Aus'], [1, 'Wenn alle passen'], ...(o.bock ? [[2, 'Auch nach Bock']] : [])])}${o.bock && o.ramsch === 2 ? '<div style="color:#6b5038">Nach jeder Bockrunde folgen drei Spiele Ramsch.</div>' : ''}${M() && !M().over ? '<div style="color:#6b5038">Änderungen gelten ab der nächsten Partie.</div>' : ''}${btn('close', 'Fertig', 'm')}</div>`
-    return `<div class="pane pap"><h2>Einstellungen</h2><button class="row" data-do="looks"><span>Aussehen<small>Farbe und Karten</small></span><i class="pfeil"></i></button><button class="row" data-do="symbol"><span>Symbol und Name<small>So liegt die App auf dem Startbildschirm</small></span><i class="pfeil"></i></button>${pokern() ? P.helpRow() + P.neuRow() : tg('Reizhilfe', 'Zeigt, wie weit dein Blatt trägt', 'help') + tg('Augen mitzählen', 'Zeigt den Stand während des Spiels', 'eyes') + tg('Ein Tipp genügt', 'Karte fliegt sofort auf den Tisch', 'one')}${tg('Töne', 'Leise Kartengeräusche', 'sound')}${tg('Vibration', 'Kurz, wenn du dran bist', 'buzz')}${tg('Ruhiger Modus', 'Ohne Sprüche und Wackeln', 'calm')}${ui.view === 'start' ? '' : btn('full', 'Vollbild')}${btn('close', 'Fertig', 'm')}</div>`
+    return `<div class="pane pap"><h2>Einstellungen</h2><button class="row" data-do="looks"><span>Aussehen<small>Farbe und Karten</small></span><i class="pfeil"></i></button><button class="row" data-do="symbol"><span>Symbol und Name<small>So liegt die App auf dem Startbildschirm</small></span><i class="pfeil"></i></button>${pokern() ? P.helpRow() + P.neuRow() : tg('Reizhilfe', 'Zeigt, wie weit dein Blatt trägt', 'help') + tg('Augen mitzählen', 'Zeigt den Stand während des Spiels', 'eyes') + tg('Ein Tipp genügt', 'Karte fliegt sofort auf den Tisch', 'one')}${tg('Töne', 'Leise Kartengeräusche', 'sound')}${tg('Vibration', 'Kurz, wenn du dran bist', 'buzz')}${tg('Ruhiger Modus', 'Ohne Sprüche und Wackeln', 'calm')}${ui.uhr ? tg('Platz für die Uhr', 'Ausschalten, wenn oben zu viel leer ist', 'uhr') : ''}${ui.view === 'start' ? '' : btn('full', 'Vollbild')}${btn('close', 'Fertig', 'm')}</div>`
   },
   last() { const l = G().last; return `<div class="pane dark"><h2>Letzter Stich</h2><div class="trk">${l.cards.map(([p, c]) => `<div>${cardFace(c)}${nm(p)}</div>`).join('')}</div><div>Ging an ${l.win ? nameOf(l.win) : 'dich'}: ${E.points(l.cards.map(t => t[1]))} Augen.</div>${btn('close', 'Zurück', 'm')}</div>` },
   quit: () => `<div class="pane dark"><h2>Neue Partie?</h2><div>Die laufende Partie geht dabei verloren.</div><div class="two">${btn('close', 'Abbrechen', 'm')}${btn('fresh', 'Neu anfangen', 'weg')}</div></div>`,
@@ -728,7 +731,7 @@ const SHEETS = {
       : da ? 'Manche Handys übernehmen die Änderung nach einiger Zeit von allein. Sonst öffne den Link im Browser und leg die App von dort neu auf den Startbildschirm.'
       : apfel() ? 'So kommt die App auf den Startbildschirm: in Safari auf Teilen tippen, dann auf „Zum Home-Bildschirm“.' : install ? '' : 'So kommt die App auf den Startbildschirm: im Menü des Browsers auf „Zum Startbildschirm hinzufügen“ tippen.'
     return `<div class="pane dark aus sym"><h2>Symbol und Name</h2><div><div class="lab">Symbol</div><div class="symb">${Object.entries(SYMBOLE).map(([s, [t]]) => `<button class="${s === k ? 'on' : ''}" data-symbol="${s}" aria-pressed="${s === k}"><img src="${bild(s)}" alt="" width="64" height="64">${t}</button>`).join('')}</div></div>
-      <label><span class="lab">Name, höchstens ${LANG} Zeichen</span><input id="titel" type="text" maxlength="${LANG}" value="${alsText(sauber(o.titel))}" placeholder="Stammtisch" autocomplete="off" enterkeyhint="done"></label>
+      <label><span class="lab">Name, höchstens ${LANG} Zeichen</span><input id="titel" type="text" maxlength="${LANG}" value="${alsText(sauber(o.titel))}" placeholder="${NAME}" autocomplete="off" enterkeyhint="done"></label>
       ${weg ? `<div class="note" style="text-align:left">${weg}</div>` : ''}${ui.linkda ? `<div role="status">${ui.linkda}</div>` : ''}${da ? btn('symlink', 'Link kopieren') : install ? btn('install', 'Auf den Startbildschirm legen') : ''}${btn('close', 'Fertig', 'm')}</div>`
   },
   tear: () => `<div class="pane dark"><h2>Gemerktes löschen?</h2><div>Die Gegner lernen dich dann neu kennen. Spielstand und Statistik bleiben.</div><div class="two">${btn('about', 'Abbrechen', 'm')}${btn('torn', 'Löschen', 'weg')}</div></div>`,
@@ -751,7 +754,7 @@ app.addEventListener('pointermove', e => { // Finger auf der Kurve zeigt den Sta
 })
 app.addEventListener('input', e => { if (P.input(e)) return; if (e.target.id === 'titel') { S.set.titel = sauber(e.target.value); anwenden(S.set); save(); return } const k = e.target.dataset.range; if (!k) return; S.dev[k] = +e.target.value; e.target.closest('label').querySelector('b').textContent = e.target.value; save() })
 app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'titel') return e.target.blur(); if (e.key === 'Enter' && e.target.id === 'code') { DO.unlock(); draw() } })
-function word(k) { const el = $('#word'); el.hidden = !k; if (k) el.innerHTML = `<div class="pap"><h2>${WORDS[k][0]}</h2><p>${WORDS[k][1]}</p></div>` }
+function word(k) { const el = $('#word'); el.hidden = !k; const w = Array.isArray(k) ? k : WORDS[k]; if (k) el.innerHTML = `<div class="pap"><h2>${w[0]}</h2><p>${w[1]}</p></div>` }
 // Kurze Rueckfragen liegen im ruhigen Aussehen als Karte unten ueber dem Tisch
 const KURZ = ['quit', 'wipe', 'tear', 'locked', 're', 'pready', 'pwarm', 'pquit', 'wait', 'code']
 function sheet() { const el = $('#sheet'), html = ui.sheet ? SHEETS[ui.sheet]() : ''; el.hidden = !html; if (el._h !== html) { const t = el._n === ui.sheet ? el.scrollTop : 0; el.classList.toggle('auf', el._n !== ui.sheet); el.classList.toggle('leicht', html.startsWith('<nav')); el.classList.toggle('kurz', KURZ.includes(ui.sheet)); el.innerHTML = el._h = html; el._n = ui.sheet; el.scrollTop = t } }
@@ -812,13 +815,14 @@ function aussehen() {
 app.addEventListener('click', e => {
   const b = e.target.closest('button, a'), d = b?.dataset || {}; sound.wakeSound()
   if (d.word) return word(d.word)
+  if (d.zahl) return word(P.zahl(+d.zahl))
   if (!$('#word').hidden) return word(null)
   if (b?.disabled || b?.tagName === 'A') return
   if (S.set.neu && !ui.neuDa) { ui.neuDa = 1; S.set.neu = false; save(); draw() } // Hinweis verschwindet beim ersten Tippen
   if (!b && !ui.sheet && !ruhig()) poke(e.clientX, e.clientY)
-  if (!b && e.target.closest('.trio,.stisch') && !e.target.closest('.tg')) { taps = Date.now() - tapAt < 700 ? taps + 1 : 1; tapAt = Date.now(); if (taps === 5) { taps = 0; ui.sheet = 'notes'; draw() } return }
+  if (!b && e.target.closest('.trio,.stisch') && !e.target.closest('.tg')) { taps = Date.now() - tapAt < 700 ? taps + 1 : 1; tapAt = Date.now(); if (taps === 5) { taps = 0; ui.sheet = pokern() ? 'pnotes' : 'notes'; draw() } return }
   if (!b && ui.sheet === 'about' && e.target.closest('.pane')) { taps = Date.now() - tapAt < 1200 ? taps + 1 : 1; tapAt = Date.now(); if (taps === 3) { taps = 0; ui.wrong = false; ui.sheet = S.dev.on ? 'dev' : 'code'; draw(); $('#code')?.focus() } return }
-  if (d.symbol) { S.set.symbol = d.symbol; ui.linkda = ''; anwenden(S.set); save(); return draw() }
+  if (d.symbol) { S.set.zeichen = d.symbol; ui.linkda = ''; anwenden(S.set); save(); return draw() }
   if (d.mins) { S.dev.mins = +d.mins; save(); return draw() }
   if (d.speed) { S.dev.speed = +d.speed; save(); return draw() }
   if ('alt' in d) { S.dev.look = d.alt; save(); aussehen(); return draw() }
@@ -830,13 +834,13 @@ app.addEventListener('click', e => {
   if (d.coach) { coach(+d.coach); return draw() }
   if (d.kind) { ui.kind = d.kind; ui.ann = {}; if (d.kind === 'N' && !E.canNull(G(), false)) ui.ann.ouvert = true; return draw() }
   if (d.opt) { ui.ann[d.opt] = !ui.ann[d.opt]; if (d.opt === 'ouvert' && ui.ann.ouvert && ui.kind !== 'N') ui.ann.schneider = ui.ann.schwarz = true; if (d.opt === 'schwarz' && ui.ann.schwarz) ui.ann.schneider = true; if (d.opt === 'schneider' && !ui.ann.schneider) ui.ann.schwarz = ui.ann.ouvert = false; if (d.opt === 'schwarz' && !ui.ann.schwarz) ui.ann.ouvert = false; return draw() }
-  if (d.set) { S.set[d.set] = JSON.parse(d.val); if (d.set === 'help') ui.helpFor = null; if (d.set === 'bock' && !S.set.bock) S.set.ramsch = Math.min(1, S.set.ramsch); sound.setSound(S.set); sound.wakeSound(); if (d.set === 'farbe') aussehen(); save(); if (d.set === 'help' && G()?.phase === 'bid' && ui.view === 'table') help(); return draw() }
+  if (d.set) { S.set[d.set] = JSON.parse(d.val); if (d.set === 'help') ui.helpFor = null; if (d.set === 'bock' && !S.set.bock) S.set.ramsch = Math.min(1, S.set.ramsch); sound.setSound(S.set); sound.wakeSound(); if (d.set === 'farbe') { aussehen(); anwenden(S.set) } if (d.set === 'uhr') measure(); save(); if (d.set === 'help' && G()?.phase === 'bid' && ui.view === 'table') help(); return draw() }
   if (d.lvl) { S.level[d.lvl] = LEVELS[(LEVELS.indexOf(S.level[d.lvl]) + 1) % 4]; save(); loadBrain(); return draw() }
   if (d.swap) { // Zuschauer kommt an den Tisch, dafuer steht jemand auf
     if (M() && !M().over) { ui.sheet = 'locked'; return draw() }
     const kb = Object.keys(FIG).find(f => !S.opp.includes(f)); if (d.swap === kb) S.opp = [S.opp[1], kb]; else S.opp = S.opp.map(o => o === d.swap ? kb : o); save(); return draw()
   }
-  if (e.target.id === 'sheet') { if (['menu', 'score', 'stats', 'notes', 'looks', 'how', 'about', 'rules', 'prefs', 'words', 'history', 'past', 'dev', 'code', 'last', 'quit', 'locked', 'pwarm', 'pquit', 'version', 'plog', 'ptour', 'pana', 'pmenu', 'prank', 'phow', 'hilfe', 'philfe'].includes(ui.sheet)) { DO.close(); draw() } return }
+  if (e.target.id === 'sheet') { if (['menu', 'score', 'stats', 'notes', 'looks', 'how', 'about', 'rules', 'prefs', 'words', 'history', 'past', 'dev', 'code', 'last', 'quit', 'locked', 'pwarm', 'pquit', 'version', 'plog', 'ptour', 'pana', 'pelo', 'pnotes', 'pmenu', 'prank', 'phow', 'hilfe', 'philfe'].includes(ui.sheet)) { DO.close(); draw() } return }
   if (!e.target.closest('#start, #sheet, #pbar')) { skip?.(); P.tap() }
 })
 SHEETS.locked = () => `<div class="pane dark"><h2>Erst fertig spielen</h2><div>In der laufenden Partie bleiben die Plätze besetzt. Mit „Neue Partie“ kannst du danach tauschen.</div>${btn('close', 'Alles klar', 'm')}</div>`
@@ -844,7 +848,8 @@ SHEETS.locked = () => `<div class="pane dark"><h2>Erst fertig spielen</h2><div>I
 addEventListener('popstate', () => { word(null); if (ui.view === 'start') return; const men = ui.view === 'poker' ? 'pmenu' : 'menu'; ui.sheet && ui.sheet !== men ? (P.over() ? DO.home() : DO.close()) : ui.sheet = ui.sheet ? null : men; if (ui.view === 'start') return draw(); try { history.pushState({ table: 1 }, '') } catch (e) { /* egal */ } draw() })
 document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return sound.hushSound(); fresher(); sound.wakeSound(); if (ui.view !== 'start') awake() })
 let rz; const resized = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { measure(); draw() }) }
-new ResizeObserver(resized).observe(app); addEventListener('orientationchange', resized)
+new ResizeObserver(resized).observe(app); new ResizeObserver(resized).observe(melder); addEventListener('pageshow', resized); for (const ms of [150, 600, 1800]) setTimeout(resized, ms) // das iPhone meldet den Platz fuer die Uhr manchmal erst nach dem Start
+addEventListener('orientationchange', resized)
 brain.onchange = () => {
   if (brain.state !== 'loading' && (ui.sheet === 'wait' || ui.bald)) { ui.bald = false; const f = ui.after; ui.after = null; ui.sheet = null; f?.() }
   if (brain.state === 'loading') { // nur die Zahl und den Balken weiterruecken, nicht alles neu zeichnen
@@ -863,7 +868,7 @@ function boot(hot) {
   if (M()?.lim && !Array.isArray(M().lim)) M().lim = null
   window.claude?.hot?.snapshot?.(() => ({ S: JSON.parse(JSON.stringify(S)) }))
   navigator.storage?.persist?.().catch(() => {}) // bittet den Browser, Notizen und Stand nicht aufzuraeumen
-  const neu = ausLink(); if (neu) { Object.assign(S.set, neu); save(); ui.sheet = 'symbol' }
+  const neu = ausLink(); if (neu) { Object.assign(S.set, neu); aussehen(); save(); ui.sheet = 'symbol' }
   anwenden(S.set); measure(); draw(); offline().then(() => ki())
 }
 const hot = window.claude?.hot

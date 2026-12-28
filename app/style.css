@@ -11,7 +11,7 @@
 @font-face{font-family:"Alfa Slab One";src:url(fonts/alfa-slab-one-latin-400-normal.woff2)}
 @font-face{font-family:"Caveat Brush";src:url(fonts/caveat-brush-latin-400-normal.woff2)}
 :root{color-scheme:light;--ft:"Rozha One",serif;--fh:"Gochi Hand",cursive;--sel:#28604d;--dk:#28604d;--pap:#fbf0d6;--bd:#2b3432;--bdr:#8a5533;--sw:#1f2529;--rt:#c42b27;--t:#28604d;--t2:#1a4437;--w:#8a5533;--a:#f0b93a;--as:#b27f17;--b:#4c2c19;--bs:#2f1a0e;--cream:#fbf3df;--ink:#33211a;--red:#a33a2e;
-  --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px);--lft:env(safe-area-inset-left,0px);--rgt:env(safe-area-inset-right,0px)}
+  --top:max(env(safe-area-inset-top,0px),var(--uhr,0px));--bot:env(safe-area-inset-bottom,0px);--lft:env(safe-area-inset-left,0px);--rgt:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;min-width:0;margin:0}
 html,body{height:100%;overflow:hidden;background:var(--t2);overscroll-behavior:none}
 body{font:500 1rem/1.25 "Barlow Semi Condensed",system-ui,sans-serif;color:var(--cream);-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
@@ -291,3 +291,8 @@ table{border-collapse:collapse;width:100%;font:400 1.3rem/1 var(--fh);font-varia
 
 .symb{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.symb button{display:grid;justify-items:center;gap:7px;padding:11px 4px 9px;border-radius:16px;border:1.5px solid var(--rim,#fff4);font-weight:600}.symb img{width:64px;height:64px;border-radius:15px;box-shadow:0 0 0 1.5px #ffffff38}.symb .on{border-color:var(--a);box-shadow:0 0 0 1.5px var(--a)}
 .sym label{display:grid;gap:6px}.sym input{font-family:inherit;font-size:1.1rem;font-weight:600;color:inherit;background:none;border:1.5px solid var(--rim,#fff4);border-radius:14px;padding:12px 14px;min-height:48px;width:100%;user-select:text;-webkit-user-select:text}.sym input:focus{outline:2px solid var(--a);outline-offset:1px}.sym input::placeholder{color:inherit;opacity:.55}.lnkt{user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
+
+.elo{display:flex;align-items:center;gap:16px}.elo b{font-size:2.9rem;line-height:1}.wert{display:none}[data-look=ruhig] .wert{display:flex;align-items:center;justify-content:center}.plus{color:var(--a);margin-left:.3em}
+.zahl{font-weight:600;padding:12px 4px;margin:-12px -4px;position:relative}
+.elo b{flex:none}#word .pap{max-height:100%;overflow-y:auto}.wide .haende{column-gap:28px}@media (orientation:landscape){#word:has(p+p+p) .pap{width:min(100%,46rem);gap:6px}}
+#pbar,#pbar *{transition:none!important} /* die Hoehe der Leiste wird gleich nach dem Einsetzen gemessen */

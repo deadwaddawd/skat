@@ -5,7 +5,7 @@ let sk = L.freshSkill(), n = 0, w = 0, t2 = 0, hands = 0, X = 0, ls = 0; const t
 while (Date.now() - t0 < sec * 1000) {
   if (n && n % 25 === 0 && lv === 'auto') sk = L.freshSkill()
   const x = L.weak(lv, sk), one = makeBot({ rnd, ...L.options(x) }), me = makeBot({ rnd, ...H }), judge = makeBot({ ...L.JUDGE, rnd, book: one.book })
-  const bots = [(g, p) => { const m = me(g, p); L.learn(sk, judge.loss(g, p, m)); return m }, one, ...Array(N - 2).fill(0).map(() => (g, p) => one(g, p))]; bots[0].see = g => me.see(g)
+  const bots = [(g, p) => { const m = me(g, p); L.learn(sk, L.urteil(judge, g, p, m).loss); return m }, one, ...Array(N - 2).fill(0).map(() => (g, p) => one(g, p))]; bots[0].see = g => me.see(g)
   const r = tournament({ bots, per: +PER, stack: +CH, rnd }); L.placed(sk, r.rank[0], +N); n++; if (lv === 'auto' && n % 25 <= 5 && n % 25) continue
   hands += r.hands; w += r.rank[0] === 1; t2 += r.rank[0] <= 2; X += x; ls++
 }
