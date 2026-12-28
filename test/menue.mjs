@@ -14,8 +14,8 @@ const run = async ([w, h], i) => { const c = await b.newContext({ viewport: { wi
     for (const k of ['hilfe', 'prefs']) { await p.click('.menu:visible'); await p.click(`.pop [data-do=${k}]`); await p.waitForTimeout(300); await p.screenshot({ path: `${out}/${game}-${k}-${id}.png` }); if (await p.evaluate(() => { const s = document.querySelector('#sheet'); return s.scrollWidth > s.clientWidth + 1 })) note(game + ' ' + k + ' zu breit')
       if (k === 'prefs') { await p.click('#sheet [data-do=looks]'); if (await sheet() !== 'looks') note('Design geht nicht auf') } await p.click('#sheet [data-do=close]'); if (await sheet()) note(game + ' ' + k + ' schliesst nicht') }
     await p.click('.menu:visible'); await p.click('.pop [data-do=home]'); if (await p.evaluate(() => stammtisch.ui.view) !== 'start') note(game + ' Startseite') }
-  await p.click('[data-do=poker]'); await p.click('[data-do=pnew]'); await p.waitForTimeout(900); await probe('poker', 3)
-  await p.click('#start [data-do=new]'); await p.waitForFunction(() => stammtisch.state().match && !stammtisch.ui.sheet, null, { timeout: 30000 }); await p.waitForTimeout(700); await probe('skat', i % 2 ? 4 : 5); await c.close() }
+  await p.click('[data-do=poker]'); await p.click('[data-do=pnew]'); if (await p.$('#sheet [data-do=pstart]')) await p.click('#sheet [data-do=pstart]'); await p.waitForTimeout(900); await probe('poker', 3)
+  await p.click('[data-do=skat]'); await p.click('#start [data-do=new]'); await p.waitForFunction(() => stammtisch.state().match && !stammtisch.ui.sheet, null, { timeout: 30000 }); await p.waitForTimeout(700); await probe('skat', i % 2 ? 4 : 5); await c.close() }
 const all = [[390, 797], [844, 390], [320, 568], [568, 320], [430, 880], [667, 375], [375, 553], [740, 340], [820, 1180], [360, 640]].map((x, i) => [x, i])
 await Promise.all([0, 1].map(async () => { while (all.length) { const a = all.shift(); await run(...a).catch(e => errs.push(a[0].join('x') + ' ' + String(e).split('\n')[0])) } }))
 console.log('Klappliste', n, 'Ansichten, Fehler', errs); await b.close(); srv.close()

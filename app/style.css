@@ -107,9 +107,11 @@ button:focus-visible{outline:3px solid #ffe9a3;outline-offset:2px}
 .lvl{display:block;margin:7px auto 0;border-radius:20px;background:#0003;min-height:44px;width:100%;font-weight:700;color:#ffd977;font-size:1.02rem}
 .st{padding:12px max(16px,var(--rgt)) calc(18px + var(--bot)) max(16px,var(--lft));display:grid;gap:13px;max-width:600px;margin:auto}
 .st{align-content:space-evenly}.st .btn.m{min-height:62px;font-size:1.5rem}.st .btn small{display:block;font-size:.95rem;font-weight:600}
-.spiele{display:grid;gap:13px}.weiter{display:grid;grid-template-columns:1fr auto;gap:9px}.weiter .btn.m{line-height:1;padding:0;align-content:center}
+.spiele{display:grid;gap:13px}
+.wahl{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:#0005}.wahl button{min-height:46px;border-radius:12px;font-weight:700;font-size:1.2rem;display:flex;align-items:center;justify-content:center;gap:9px;color:#fff3dacc;transition:background .25s,color .25s}.wahl .on{background:var(--pap);color:var(--ink);box-shadow:0 2px 0 #0004}.wahl svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}.wahl svg rect{fill:#0000}
+i.lvl{display:grid;place-items:center;font-style:normal}[data-eng="1"] .wahl button,[data-eng="2"] .wahl button{min-height:44px;font-size:1.1rem}[data-eng="2"] .wahl{padding:2px}.weiter{display:grid;grid-template-columns:1fr auto;gap:9px}.weiter .btn.m{line-height:1;padding:0;align-content:center}
 [data-eng="1"] .st,[data-eng="2"] .st{gap:8px;padding-top:9px;padding-bottom:calc(6px + var(--bot))}[data-eng="1"] .spiele,[data-eng="2"] .spiele{gap:8px}[data-eng="1"] .btn.m,[data-eng="2"] .btn.m{min-height:52px;font-size:1.3rem}[data-eng="1"] .lvl,[data-eng="2"] .lvl{margin-top:2px}[data-eng="1"] .lang,[data-eng="2"] .lang{display:none}
-[data-eng="2"] .seat span{display:none}[data-eng="2"] .seat{padding:0 4px 4px}[data-eng="2"] .spiele{grid-template-columns:1fr 1fr}[data-eng="2"] .spiele:has(.weiter){grid-template-columns:1.5fr 1fr}[data-eng="2"] .btn.m{font-size:1.1rem;padding:0;line-height:1}[data-eng="2"] .btn small{display:none}
+[data-eng="2"] .seat span{display:none}[data-eng="2"] .seat{padding:0 4px 4px}[data-eng="2"] .btn.m{font-size:1.1rem;padding:0;line-height:1}[data-eng="2"] .btn small{display:none}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .meter{height:8px;border-radius:6px;background:#0004;overflow:hidden}.meter i{display:block;height:100%;background:var(--a);transition:width .2s}
 .note{font-size:.95rem;text-align:center;color:#ffffffd9}
@@ -189,7 +191,7 @@ table{border-collapse:collapse;width:100%;font:400 1.3rem/1 var(--fh);font-varia
 [data-look=gartenlaube] .chip,[data-look=gartenlaube] .tile,[data-look=gartenlaube] .seat{background:#ffffffa8}
 [data-look=gartenlaube] .chip.on,[data-look=gartenlaube] .tile.on,[data-look=gartenlaube] .opt.on{background:var(--a);color:#fffaf0}
 [data-look=gartenlaube] .opt,[data-look=gartenlaube] .slot{border-color:#24432f88}[data-look=gartenlaube] .slot{color:#24432f}
-[data-look=gartenlaube] .seat .lvl{background:#2f5f49;color:#fff3c9}
+[data-look=gartenlaube] .wahl{background:#2f5f4938}[data-look=gartenlaube] .wahl button:not(.on){color:#1d3a28}[data-look=gartenlaube] .seat .lvl{background:#2f5f49;color:#fff3c9}
 
 /* Begriffe, Reizberatung, letzte Spiele */
 .wort{display:inline;text-decoration:underline dotted;text-underline-offset:3px;font-weight:inherit;padding:8px 0;margin:-8px 0}.lab .wort{font-size:.92rem;font-weight:500;color:#6b5038;margin-left:6px}
@@ -237,6 +239,7 @@ table{border-collapse:collapse;width:100%;font:400 1.3rem/1 var(--fh);font-varia
 #start.ein .st>*{animation:hoch .4s backwards cubic-bezier(.2,.8,.3,1)}#start.ein .st>:nth-child(2){animation-delay:.06s}#start.ein .st>:nth-child(3){animation-delay:.12s}#start.ein .st>:nth-child(n+4){animation-delay:.18s}
 
 .wall.geht{animation:geht 1.1s ease-in-out both}@keyframes geht{to{opacity:0}}
+@media (orientation:landscape) and (max-height:340px){[data-eng="2"] .st{gap:3px;padding-top:5px;padding-bottom:calc(2px + var(--bot))}}
 /* Poker */
 .pstrip{position:absolute;inset:0;transition:transform .48s cubic-bezier(.45,0,.2,1)}.pstrip>*{transition:opacity .3s}.pstrip>.fern{opacity:0}.calm .pstrip,.calm .pstrip>*{transition:none}
 #pkopf{display:flex;justify-content:space-between;align-items:center;pointer-events:none}#pkopf button{pointer-events:auto;display:flex;gap:4px;padding:6px 3px;min-height:44px;align-items:center}
@@ -272,7 +275,6 @@ table{border-collapse:collapse;width:100%;font:400 1.3rem/1 var(--fh);font-varia
 .pset{display:grid;grid-template-columns:1fr 1fr 1fr 1.35fr;gap:7px}.pset button{min-height:44px;border:2px solid var(--a);border-radius:10px;font-weight:700;line-height:1.05}.pset .on{background:var(--a);color:#2c1a05}
 .pres{padding:9px 14px 11px;text-align:center}.pres h2{font-size:1.45rem}.pres p{font-weight:600;line-height:1.2;margin-top:3px}
 .prang>div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1.5px solid #d8c69c}.prang span{display:flex;gap:7px}.prang i{font-style:normal;font-weight:700;min-width:1.7em;text-align:right}
-.pwarm{background:#f1e0b8;border-radius:10px;padding:9px 12px;line-height:1.25}
 .pend div{max-width:130px}.pend+.board td{font-size:1.25rem}
 @media (orientation:landscape) and (max-height:560px){.pend{display:none}.pres h2{font-size:1.25rem}.pres p{font-size:.95rem}}
 [data-look=gartenlaube] .pset .on{color:#fffaf0}
