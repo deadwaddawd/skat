@@ -19,6 +19,7 @@ const PLAY = {
   karte: () => { noise(0, .07, 2400 + Math.random() * 700, .5); tone(0, 170, .06, .16, 'sine', 90) },
   stich: () => { for (let i = 0; i < 3; i++) noise(i * .045, .06, 1500 + i * 300, .3) },
   geben: () => { for (let i = 0; i < 10; i++) noise(i * .075, .05, 2600 + Math.random() * 900, .28) },
+  chips: () => { for (let i = 0; i < 3; i++) { tone(i * .05, 3100 + Math.random() * 900, .05, .09, 'sine'); noise(i * .05, .03, 4200, .2) } },
   klopf: () => { tone(0, 210, .08, .3, 'sine', 110); noise(0, .03, 700, .25) },
   gewonnen: () => [523, 659, 784].forEach((f, i) => tone(i * .11, f, .32, .16)),
   verloren: () => [330, 262].forEach((f, i) => tone(i * .16, f, .34, .13)),

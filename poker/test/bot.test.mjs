@@ -1,5 +1,5 @@
 // Der Bot darf nichts Verdecktes benutzen: ohne fremde Karten und ohne Kartenstapel muss er genau gleich entscheiden
-import assert from 'node:assert/strict'; import { makeBot } from '../bot.js'; import * as E from '../engine.js'; import { card } from '../hand.js'
+import assert from 'node:assert/strict'; import { makeBot } from '../../app/poker/bot.js'; import * as E from '../../app/poker/engine.js'; import { card } from '../../app/poker/hand.js'
 const mk = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 let zuege = 0, raises = 0
 for (let n = 2; n <= 6; n++) { const a = [...Array(n)].map((_, i) => makeBot({ rnd: mk(i), samples: 80 })), b = [...Array(n)].map((_, i) => makeBot({ rnd: mk(i), samples: 80 })), rnd = mk(n * 99)

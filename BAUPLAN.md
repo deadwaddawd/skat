@@ -17,6 +17,7 @@ Skat gegen zwei Bots im Browser. Kein Server, kein Claude, kein Bauschritt: `app
 | `app/worker.js` | lässt `ai.js` im Hintergrund laufen |
 | `app/art.js` | Figuren, Karten, Wirtshaus |
 | `app/looks.js`, `app/looks/` | umschaltbare Designs: Figuren, Karten, Räume und Bedienteile; `basis.js` und `teile.js` sind das gemeinsame Werkzeug |
+| `app/poker.js`, `app/poker/` | Poker: Anzeige und Ablauf; Regeln `engine.js`, Handwert `hand.js`, Bot `bot.js`, Stufen `stufen.js`, Texte `worte.js` |
 | `app/main.js`, `app/index.html`, `app/style.css` | Ablauf, Anzeige, Bedienung, Speichern |
 
 Karten heißen intern wie bei SkatZero: Farbe `C S H D` (Kreuz, Pik, Herz, Karo), Wert `7 8 9 Q K T A J`.
@@ -26,6 +27,12 @@ Gespeichert wird in `localStorage` unter `stammtisch.v1`.
 Tests: `node test/engine.test.mjs`, `node test/features.test.mjs ref.json` (Vergleichsdaten mit `tools/reference.py`), `node test/notes.test.mjs`, `node test/offline.mjs`, `node test/adapt.mjs <temp> <sek>` (Anpassung im Zeitraffer), `node test/calibrate.mjs` (Skala eichen), `node test/arena.mjs`, `node test/ui.mjs`, `node test/screens.mjs`.
 
 Nach jeder Änderung in `app/`: `node tools/release.mjs`. Das trägt neue Versionen in `sw.js` ein.
+
+## Poker
+
+Turnier zu viert, 1.500 Chips, Blinds steigen alle 8, 12 oder 20 Hände. Eigener Speicherplatz `stammtisch.poker`. `main.js` kennt nur die Ansicht `poker` und reicht Knöpfe über `P.DO`, `P.click` und `P.input` weiter. Die drei Figuren sind nur Aussehen, alle spielen gleich (Charaktere kommen später). Bots bekommen das ganze Spielobjekt, lesen aber keine fremden Karten (`poker/test/bot.test.mjs` prüft das).
+
+Stufen: eine Zahl `x` in `stufen.js`, 0 = volle Stärke, 0,5 Mittel, 1 Leicht. „Automatisch“ rechnet `x` aus dem Schnitt, den deine Entscheidungen verschenken (`bot.loss`), plus Schwung aus den letzten Plätzen, und ändert sich nur zwischen Turnieren. Nachmessen: `node poker/test/stufen.mjs <sek> <startzahl> '{"noise":0.8}' auto`. Messwerte und Bot-Vergleiche: `poker/README.md`. Im Handy: `node test/poker-ui.mjs <breite> <hoehe> <ordner> [sek]`, `TEMPO=0` spielt sofort.
 
 ## Designs
 

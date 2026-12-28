@@ -1,0 +1,215 @@
+// Poker am selben Tisch: Turnier zu viert. Ablauf, Anzeige und Bedienung; Regeln, Bot und Stufen liegen in poker/
+import * as E from './poker/engine.js'
+import { equity, S as SUITS, R as RANKS } from './poker/hand.js'
+import { makeBot } from './poker/bot.js'
+import * as L from './poker/stufen.js'
+import { helpText, five, say as handName } from './poker/worte.js'
+import { who, wall, cardFace, cardName, SYM, label } from './art.js'
+import { FIG } from './talk.js'
+import * as sound from './sound.js'
+
+const KEY = 'stammtisch.poker', IDS = [null, 'mia', 'otto', 'lena'], PLACE = ['', 'Erster', 'Zweiter', 'Dritter', 'Vierter'], CHIPS = 1500
+const LV = { auto: 'Automatisch', leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' }, LEN = { 8: ['Kurz', 40], 12: ['Normal', 55], 20: ['Lang', 70] }
+const $ = s => document.querySelector(s), num = x => x.toLocaleString('de-DE'), code = c => SUITS[c & 3].toUpperCase() + RANKS[c >> 2], nameOf = p => p ? FIG[IDS[p]].name : 'Du'
+const fresh = () => ({ v: 1, set: { level: 'auto', len: 12, help: true }, skill: L.freshSkill(), stats: { n: 0, won: 0 }, t: null })
+let S = fresh(), C = null, run = 0, skip = null, brain = null
+const blank = () => ({ raise: null, sure: false, say: {}, mood: {}, fast: false, show: 0, from: 9, hold: null, think: null, open: false, res: null, note: '' })
+export const ui = blank()
+export const state = () => S
+
+// ---------- Speichern ----------
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch (e) { /* dann ohne */ } }
+function valid(t) {
+  const four = a => Array.isArray(a) && a.length === 4 && a.every(Number.isFinite), g = t?.g
+  return !!t && four(t.stacks) && four(t.rank) && Number.isFinite(t.hand) && LEN[t.len] && Array.isArray(t.book) && t.stacks[t.button] >= 0 && (!g || (four(g.stacks) && four(g.paid) && four(g.put) && g.deck?.length === 52 && g.hole?.length === 4 && Array.isArray(g.board) && g.hist?.length === 4))
+}
+function restore() {
+  let r = null; try { r = JSON.parse(localStorage.getItem(KEY)) } catch (e) { /* neu anfangen */ }
+  const d = fresh(); if (r?.v !== 1) return
+  S = { ...d, ...r, set: { ...d.set, ...r.set }, skill: L.cleanSkill(r.skill), stats: { n: r.stats?.n | 0, won: r.stats?.won | 0 }, t: valid(r.t) ? r.t : null }
+  if (!LV[S.set.level]) S.set.level = 'auto'; if (!LEN[S.set.len]) S.set.len = 12
+}
+
+// ---------- Turnier ----------
+const running = () => S.t && !S.t.over
+const blinds = t => E.LEVELS[Math.min(E.LEVELS.length - 1, t.hand / t.len | 0)]
+const bot = () => brain ??= makeBot({ ...L.options(S.t.x), book: S.t.book })
+function newTournament() {
+  S.t = { level: S.set.level, len: S.set.len, x: L.weak(S.set.level, S.skill), stacks: [0, 0, 0, 0].fill(CHIPS), button: Math.random() * 4 | 0, hand: 0, rank: [0, 0, 0, 0], outAt: [0, 0, 0, 0], book: [], g: null, done: false, over: false }
+  brain = null; Object.assign(ui, blank()); save()
+}
+function deal() {
+  const t = S.t, [sb, ante] = blinds(t); if (t.g) do t.button = (t.button + 1) % 4; while (!t.stacks[t.button])
+  t.before = t.stacks.slice(); t.g = E.start({ stacks: t.stacks, button: t.button, sb, ante }); t.done = false
+  Object.assign(ui, blank(), { from: 0 }); ui.note = t.hand && t.hand % t.len === 0 && t.hand / t.len < E.LEVELS.length ? `Blinds steigen auf ${sb}/${2 * sb}` : ''; save()
+}
+// Was niemand mitgegangen ist, bekommt der Setzer zurueck; das ist kein Gewinn
+function refund(g) { const o = [0, 1, 2, 3].sort((a, b) => g.put[b] - g.put[a]); return { p: o[0], x: g.put[o[0]] - g.put[o[1]] } }
+function settle() {
+  const t = S.t, g = t.g; if (t.done) return; t.done = true; t.stacks = g.stacks.slice(); t.hand++; bot().see(g)
+  let left = t.before.filter(x => x > 0).length
+  for (const p of [0, 1, 2, 3].filter(p => t.before[p] > 0 && !t.stacks[p]).sort((a, b) => t.before[a] - t.before[b])) { t.rank[p] = left--; t.outAt[p] = t.hand }
+  if (left === 1 || t.rank[0]) {
+    if (left > 1) rest(left); else t.rank[t.stacks.findIndex(x => x > 0)] = 1
+    t.over = true; S.stats.n++; if (t.rank[0] === 1) S.stats.won++; if (t.level === 'auto') L.placed(S.skill, t.rank[0])
+  }
+  save()
+}
+// Du bist raus: Den Rest spielen die Bots sofort zu Ende, damit alle Plaetze feststehen
+function rest(left) {
+  const t = S.t, st = t.stacks.slice(); let b = t.button, h = t.hand
+  for (let i = 0; i < 400 && left > 1; i++) {
+    do b = (b + 1) % 4; while (!st[b]); const [sb, ante] = E.LEVELS[Math.min(E.LEVELS.length - 1, h / t.len | 0)], g = E.start({ stacks: st, button: b, sb, ante }), was = st.slice(); h++
+    while (!g.over) { const [a, to] = bot()(g, g.turn); E.act(g, a, to) }
+    g.stacks.forEach((x, p) => { st[p] = x }); for (const p of [0, 1, 2, 3].filter(p => was[p] > 0 && !st[p]).sort((x, y) => was[x] - was[y])) { t.rank[p] = left--; t.outAt[p] = h }
+  }
+  for (const p of [0, 1, 2, 3].filter(p => st[p] > 0).sort((x, y) => st[x] - st[y])) t.rank[p] = left--
+}
+
+// ---------- Ablauf ----------
+const sleep = ms => new Promise(r => { const k = setTimeout(done, ui.fast ? 40 : ms * C.pace()); function done() { clearTimeout(k); skip = null; r() } skip = done })
+export const tap = () => skip?.()
+export function stop() { run++; Object.assign(ui, { say: {}, think: null, raise: null }); skip = null }
+function speak(p, t, loud) { if (!p) return; ui.say = { [p]: { t, loud } }; clearTimeout(speak.k); speak.k = setTimeout(() => { ui.say = {}; draw() }, loud ? 2200 : 1700) }
+export async function go() {
+  const id = ++run, alive = () => id === run && C.view() === 'poker'
+  try { while (alive() && await step(alive)); } catch (e) { console.error(e) }
+}
+function apply(p, a, to) {
+  const g = S.t.g, st = g.street, paid = g.paid.slice(), bet = g.bet; E.act(g, a, to); const e = g.hist[st].at(-1)
+  if (e.a !== 'fold') paid[p] = e.to; if (g.over || g.street !== st) ui.hold = paid
+  if (e.a === 'raise' || e.a === 'call') sound.play('chips'); else sound.play(e.a === 'fold' ? 'karte' : 'klopf')
+  const big = e.allin && e.a === 'raise'; speak(p, e.a === 'fold' ? 'Ich bin raus.' : e.a === 'check' ? 'Ich schiebe.' : e.a === 'call' ? (e.allin ? 'Mit allem mit!' : 'Ich gehe mit.') : big ? 'All-in!' : bet ? `Ich erhöhe auf ${num(e.to)}.` : `Ich setze ${num(e.to)}.`, big || (e.a === 'call' && e.allin))
+  save()
+}
+async function step(alive) {
+  const t = S.t, g = t.g
+  if (!g || t.next) { t.next = false; deal(); sound.play('geben'); C.draw(); await sleep(ui.note ? 1500 : 700); ui.note = ''; ui.from = 9; return alive() }
+  if (ui.hold) { C.draw(); await sleep(750); if (!alive()) return false; ui.hold = null }
+  if (g.over && g.shown && !ui.open) { ui.open = true; C.draw(); await sleep(800); return alive() }
+  if (ui.show < g.board.length) {
+    ui.from = ui.show; ui.show = ui.show < 3 ? 3 : ui.show + 1; sound.play('karte'); C.draw(); await sleep(g.over ? 1200 : 700); ui.from = 9; return alive()
+  }
+  if (g.over) {
+    settle(); ui.say = {}; ui.res = result(); ui.raise = null; const me = g.won[0] - (refund(g).p === 0 ? refund(g).x : 0) > 0, inn = !g.folded[0]
+    ui.mood = Object.fromEntries([1, 2, 3].map(p => [p, ui.res.win.includes(p) ? 'froh' : !g.folded[p] && g.shown ? 'sauer' : 'ruhig']))
+    if (me) sound.play('gewonnen'); else if (inn) sound.play('verloren'); C.draw()
+    if (inn || t.over) { ui.fast = false; return false }
+    ui.fast = false; await sleep(2300); if (alive()) next(); return false
+  }
+  if (g.turn === 0) { ui.fast = false; if (ui.rung !== g.hist[g.street].length + 9 * g.street + 99 * t.hand) { ui.rung = g.hist[g.street].length + 9 * g.street + 99 * t.hand; sound.buzz(12) } C.draw(); return false }
+  const p = g.turn; ui.think = p; C.draw(); await sleep(g.folded[0] ? 550 : 850); if (!alive()) return false
+  const [a, to] = bot()(g, p); ui.think = null; apply(p, a, to); C.draw(); await sleep(g.folded[0] ? 250 : 450); return alive()
+}
+function mine(a, to) {
+  const g = S.t.g; if (!g || g.over || g.turn !== 0 || C.view() !== 'poker') return
+  try { L.learn(S.skill, makeBot({ noise: 0, book: S.t.book }).loss(g, 0, [a, to])) } catch (e) { console.error(e) }
+  ui.raise = null; ui.sure = false; apply(0, a, to); go()
+}
+function next() { if (!S.t.done) return; if (S.t.over) return C.sheet('pend'); S.t.next = true; ui.res = null; go() }
+function result() {
+  const t = S.t, g = t.g, back = refund(g), net = g.won.map((x, p) => x - (p === back.p ? back.x : 0)), win = [0, 1, 2, 3].filter(p => net[p] > 0), top = Math.max(...win.map(p => g.val[p])), first = win.filter(p => g.val[p] === top), n = p => p ? nameOf(p) : 'Du'
+  let title, text = [], cards = []
+  if (first.length > 1) { title = 'Geteilter Topf'; text.push(`${first.map(n).join(' und ')} ${first.includes(0) ? 'bekommt' : 'bekommen'} je ${num(net[first[0]])}.`) } else title = `${n(first[0])} gewinn${first[0] ? 't' : 'st'} ${num(net[first[0]])}`
+  if (g.shown) {
+    cards = five([...g.hole[first[0]], ...g.board]); const lost = [0, 1, 2, 3].filter(p => !g.folded[p] && !win.includes(p)), vs = lost.includes(0) ? 0 : lost.sort((a, b) => g.val[b] - g.val[a])[0], a = handName(g.val[first[0]]), b = vs === undefined ? '' : handName(g.val[vs])
+    text.push(vs === undefined ? a + '.' : a === b ? `${a}, die Beikarte entscheidet.` : `${a} schlägt ${b}.`)
+    for (const p of win) if (!first.includes(p)) text.push(`${n(p)} ${p ? 'bekommt' : 'bekommst'} ${num(net[p])} aus einem Nebentopf.`)
+  } else text.push(first[0] ? 'Alle anderen sind ausgestiegen.' : 'Alle anderen steigen aus.')
+  for (let p = 0; p < 4; p++) if (t.before[p] > 0 && !t.stacks[p]) text.push(p ? `${n(p)} ist raus und auf Platz ${t.rank[p]}.` : `Du bist raus, Platz ${t.rank[0]}.`)
+  return { title, text: text.join(' '), cards, win }
+}
+
+// ---------- Einsatzregler ----------
+const unit = g => Math.max(5, g.sb >= 100 ? 50 : g.sb >= 50 ? 25 : g.sb >= 25 ? 10 : 5)
+function amount(x) { const g = S.t.g, l = E.legal(g, 0); if (x >= 1000) return l.max; if (x <= 0) return l.min; const v = l.min * (l.max / l.min) ** (x / 1000), k = unit(g); return Math.max(l.min, Math.min(l.max, Math.round(v / k) * k)) }
+const place = to => { const l = E.legal(S.t.g, 0); return l.max === l.min ? 1000 : Math.round(1000 * Math.log(to / l.min) / Math.log(l.max / l.min)) }
+function preset(f) { const g = S.t.g, l = E.legal(g, 0); if (f === 'all') return l.max; const k = unit(g); return Math.max(l.min, Math.min(l.max, Math.round((g.bet + f * (E.pot(g) + l.cost)) / k) * k)) }
+const setRaise = to => { ui.raise = to; ui.sure = false }
+export const DO = {
+  pfold: () => mine('fold'), pcall: () => { const g = S.t.g, l = E.legal(g, 0); if (!l.check && l.cost >= g.stacks[0] && !ui.sure) { ui.sure = true; return } mine('call') },
+  praise: () => { const l = E.legal(S.t.g, 0); if (l.min !== null) setRaise(l.min) }, pno: () => { ui.raise = null; ui.sure = false },
+  pgo: () => { const l = E.legal(S.t.g, 0); if (ui.raise >= l.max && !ui.sure) { ui.sure = true; return } mine('raise', ui.raise) },
+  pfast: () => { ui.fast = true; skip?.() }, pnext: () => next(),
+  poker: () => C.sheet('poker'), prank: () => C.sheet('prank'), pnew: () => { if (running() && S.t.hand + !!S.t.g) C.sheet('pquit'); else DO.pstart() },
+  pstart: () => { stop(); newTournament(); C.enter(); cache.clear(); go() },
+  presume: () => { stop(); Object.assign(ui, blank()); brain = null; const g = S.t.g; if (g && !g.over) ui.show = g.board.length; if (g?.over) { ui.show = g.board.length; ui.open = g.shown } C.enter(); cache.clear(); go() },
+  phelp: () => { S.set.help = !S.set.help; save() }
+}
+export function click(d) { // Knoepfe ohne data-do
+  if (d.pre) { setRaise(preset(d.pre === 'all' ? 'all' : +d.pre)); return true }
+  if (d.plv) { S.set.level = d.plv; save(); return true }
+  if (d.plen) { S.set.len = +d.plen; save(); return true }
+}
+export function input(e) { if (e.target.id !== 'einsatz') return false; const sure = ui.sure; setRaise(amount(+e.target.value)); const g = S.t.g; $('#praise b').textContent = raiseText(); $('#praise small').textContent = keep(); e.target.style.setProperty('--p', e.target.value / 10 + '%'); $('#praise [data-do=pgo]').textContent = ui.raise >= E.legal(g, 0).max ? 'All-in' : 'Setzen'; if (sure) cache.delete('pbar'); return true }
+
+// ---------- Anzeige ----------
+const COL = ['#a33a2e', '#28604d', '#26415e', '#c08a1e']
+const chip = (f = COL[3]) => `<svg class="pchip" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="${f}" stroke="#fbf5e6" stroke-width="1.5"/><circle cx="20" cy="20" r="15.5" fill="none" stroke="#fbf5e6" stroke-width="5" stroke-dasharray="8 8.23"/><circle cx="20" cy="20" r="10.500" fill="${f}" stroke="#fbf5e6" stroke-width="1.5"/></svg>`
+const card = (c, w, cls = '', st = '') => `<div class="pk ${cls}" style="width:${w.toFixed(1)}px;${st}" role="img" aria-label="${c === null ? 'verdeckte Karte' : cardName(code(c))}">${cardFace(c === null ? '#' : code(c))}</div>`
+const cache = new Map(), part = (id, html, css = '') => { const el = $('#' + id), k = css + '|' + html; if (cache.get(id) === k) return; cache.set(id, k); el.style.cssText = css; el.innerHTML = html }
+const btn = (d, t, c = '', off) => `<button class="btn ${c}" data-do="${d}" ${off ? 'disabled' : ''}>${t}</button>`
+const raiseText = () => { const g = S.t.g; return ui.raise >= E.legal(g, 0).max ? `All-in, ${num(ui.raise)}` : (g.bet ? 'Erhöhen auf ' : 'Setzen: ') + num(ui.raise) }
+const keep = () => `du behältst ${num(S.t.g.stacks[0] + S.t.g.paid[0] - ui.raise)}`
+function measure(high = 0) { // high: gemessene Hoehe der Knoepfe
+  const { W, H, land, u, safe } = C.L(), help = S.set.help && !ui.res ? 34 * u : 0, big = ui.raise !== null
+  if (land) {
+    const sceneH = Math.max(112, H * .4), inn = W - safe.l - safe.r, cw = big || ui.res ? Math.min(380, inn * .43) : Math.min(300, inn * .33), hw = Math.min(92 * u, (H - safe.b - sceneH - 104 * u) / 1.5), bl = safe.l + 14 + hw * 1.95 + 14, br = safe.r + 12 + cw + 14
+    const top = sceneH + 102 * u, bw = Math.min((W - bl - br - 24) / 5, (H - safe.b - top - help - 8) / 1.42, 78 * u)
+    return { sceneH, k: Math.min(sceneH - 4, inn * .24), sx: [.12, .5, .88].map(f => safe.l + inn * f), hw, bw, hand: `left:${safe.l + 12}px;bottom:${safe.b + 8}px`, mid: `left:${bl}px;right:${br}px;top:${sceneH + 62 * u}px`, help: `left:${bl}px;right:${br}px;top:${top + bw * 1.42 + 6 * u}px`, bar: `right:${safe.r + 12}px;width:${cw}px;bottom:${safe.b + 10}px` }
+  }
+  const sceneH = safe.t + Math.max(104, Math.min(210, H * .22)), barH = Math.max(high, 60) + safe.b + 16, y1 = sceneH + 122 * u, y2 = H - barH - help, room = y2 - y1 - 50 * u, bw = Math.max(34, Math.min((W - 44) / 5, 74 * u, (room - 8) / 1.42 / 2.3)), hw = Math.max(44, Math.min(104 * u, (room - 8) / 1.45 - bw)), slack = Math.max(0, room - 1.42 * (bw + hw) - 8) / 3
+  return { sceneH, k: Math.min(W * .34, sceneH - safe.t - 4, 190), sx: [.175, .5, .825].map(f => W * f), hw, bw, mid: `left:8px;right:8px;top:${y1 + slack}px`, hand: `left:0;right:0;top:${y1 + 42 * u + slack * 2 + bw * 1.42 + 8}px`, help: `left:8px;right:8px;bottom:${barH + 2}px`, bar: `left:12px;right:12px;bottom:${safe.b + 12}px` }
+}
+let eq = {}
+function chance(hole, board, n) { const k = [hole, board, n].join('|'); if (eq.k !== k) eq = { k, v: Math.round(100 * equity(hole, board, n, { samples: 1500 })) }; return eq.v }
+export function draw() {
+  const el = $('#poker'), on = C.view() === 'poker'; el.hidden = !on; if (!on) return
+  const t = S.t, g = t.g; if (!g) return
+  const { W, H, land, u, safe } = C.L(), paid = ui.hold || g.paid, stacks = g.stacks.map((x, p) => g.over && !ui.res ? x - g.won[p] : x), back = g.over ? refund(g) : { x: 0 }
+  el.style.setProperty('--u', u); el.dataset.land = land ? 1 : ''
+  const me = !g.folded[0]; let bar = '', cols = '1fr'
+  if (ui.res) bar = `<div class="pap pres"><h2>${ui.res.title}</h2><p>${ui.res.text}</p></div>${btn('pnext', t.over ? 'Zum Endstand' : land ? 'Weiter' : 'Nächste Hand', 'm')}`, land && (cols = '1fr 32%')
+  else if (g.turn === 0 && !g.over && !ui.hold && ui.show >= g.board.length && !ui.note) {
+    const l = E.legal(g, 0), all = !l.check && l.cost >= g.stacks[0]
+    if (ui.raise !== null && l.min !== null) bar = `<div id="praise"><div class="row2"><b>${raiseText()}</b><small>${keep()}</small><button data-do="pno" aria-label="Zurück">✕</button></div><input id="einsatz" type="range" min="0" max="1000" value="${place(ui.raise)}" style="--p:${place(ui.raise) / 10}%" aria-label="Einsatz"><div class="pset"><button data-pre=".5">½ Topf</button><button data-pre="1">Topf</button><button data-pre="all">All-in</button><button class="on" data-do="pgo">${ui.sure ? 'Wirklich alles?' : ui.raise >= l.max ? 'All-in' : 'Setzen'}</button></div></div>`
+    else { const b = [l.check ? '' : btn('pfold', 'Aussteigen'), btn('pcall', l.check ? 'Schieben' : ui.sure ? 'Wirklich<br>alles?' : `Mitgehen<small>${all ? 'All-in, ' : ''}${num(l.cost)}</small>`, l.min === null ? 'm' : ''), l.min === null ? '' : btn('praise', `${g.bet ? 'Erhöhen' : 'Setzen'}<small>ab ${num(l.min)}</small>`, 'm')].filter(Boolean); cols = `repeat(${b.length},1fr)`; bar = b.join('') }
+  } else if (!me && !g.over && !ui.fast) bar = btn('pfast', 'Vorspulen')
+  part('pbar', bar, measure().bar + `;grid-template-columns:${cols}`); const q = measure($('#pbar').offsetHeight)
+  const mood = p => ui.mood[p] || (ui.think === p ? 'denkt' : 'ruhig'), gone = p => !g.dealt[p], out = p => g.folded[p] || (ui.res && !t.stacks[p])
+  part('pscene', wall(W, q.sceneH) + [1, 2, 3].map(p => `<div class="fig f-${IDS[p]} ${ui.think === p ? 'think' : ''} ${out(p) ? 'weg' : ''}" style="left:${q.sx[p - 1] - q.k / 2}px;top:${q.sceneH - q.k + 4}px;width:${q.k}px;height:${q.k}px">${who(IDS[p], mood(p))}</div>`).join('') + `<div class="rim" style="left:0;right:0;top:${q.sceneH - 5}px;height:32px"></div><div class="ppill" style="position:absolute;left:${safe.l + 10}px;top:${safe.t + 8}px">Blinds ${g.sb}/${g.bb}${g.ante ? ` + ${g.ante}` : ''}</div><button class="menu" data-do="menu" aria-label="Menü" style="right:${safe.r + 10}px;top:${safe.t + 8}px"><i></i><i></i><i></i></button>`)
+  const dealer = p => g.button === p ? '<b class="geber" title="Geber">G</b>' : ''
+  part('pseats', [1, 2, 3].map(p => {
+    const show = ui.open && !g.folded[p] && g.hole[p], hit = ui.res?.win.includes(p), w = (show ? (land ? 28 : 44) : 27) * u
+    const cs = gone(p) || g.folded[p] ? '' : show ? `<div class="pcs auf">${g.hole[p].map(c => card(c, w, ui.res && hit && ui.res.cards.length ? (ui.res.cards.includes(c) ? 'hell' : 'matt') : '')).join('')}</div>` : g.over && ui.res && !g.shown ? '' : `<div class="pcs zu">${card(null, w)}${card(null, w)}</div>`
+    const info = gone(p) ? `<div class="hand paus">Platz ${t.rank[p]}</div>` : g.folded[p] ? '<div class="hand paus">ausgestiegen</div>' : '', bet = !show && paid[p] && !ui.res ? `<div class="ppill pbet">${chip(COL[p])} ${num(paid[p])}</div>` : ''
+    return `<div class="pseat s${p}" style="left:${q.sx[p - 1]}px;top:${q.sceneH - 2}px"><div class="pl ${ui.think === p || (ui.res && hit) ? 'solo' : ''}">${nameOf(p)}</div><div class="ppill">${chip()} ${gone(p) || (ui.res && !stacks[p]) ? 'raus' : num(stacks[p])}${dealer(p)}</div><div class="prow">${cs}${info}${bet}</div></div>`
+  }).join(''))
+  const board = [0, 1, 2, 3, 4].map(i => i < ui.show ? card(g.board[i], q.bw, (i >= ui.from ? 'neu ' : '') + (ui.res?.cards.length ? (ui.res.cards.includes(g.board[i]) ? 'hell' : 'matt') : ''), i >= ui.from ? `animation-delay:${(i - ui.from) * .13}s` : '') : `<div class="pslot" style="width:${q.bw}px;height:${q.bw * 1.42}px"></div>`).join('')
+  part('ppot', `<div class="ppill ptopf">${ui.note || `${chip(COL[1])} Topf ${num(E.pot(g) - back.x)}`}</div><div class="pboard">${board}</div>`, q.mid)
+  const mw = ui.res?.win.includes(0) && ui.res.cards.length
+  part('phand', `<div class="pown"><div class="ppill">${chip()} ${num(stacks[0])}${dealer(0)}</div>${paid[0] && !ui.res ? `<div class="ppill pbet">${chip(COL[0])} ${num(paid[0])}</div>` : ''}</div><div class="pcards ${me ? '' : 'aus'}">${g.hole[0].map(c => card(c, q.hw, (ui.from === 0 && !ui.show ? 'neu ' : '') + (mw ? (ui.res.cards.includes(c) ? 'hell' : 'matt') : ''))).join('')}</div>`, q.hand)
+  const bd = g.board.slice(0, ui.show), n = E.live(g)
+  part('phelp', S.set.help && !ui.res ? `<span class="pap">${me ? helpText(g.hole[0], bd) + (ui.open || n < 2 || g.over ? '' : ` · Chance\u00a0${chance(g.hole[0], bd, n)}\u00a0%`) : 'Du bist ausgestiegen'}</span>` : '', q.help)
+  part('pbub', Object.entries(ui.say).map(([p, b]) => { const x = q.sx[p - 1]; return `<div class="bub ${b.loud ? 'loud' : ''}" style="${land ? `top:${safe.t + 8}px` : `top:${Math.max(safe.t + 56 * u, q.sceneH - q.k * 1.02)}px`};${land && p !== '2' ? (p === '1' ? `left:${x + q.k * .3}px` : `right:${W - x + q.k * .3}px`) : +p === 3 ? `right:${W - x - q.k * .42}px` : +p === 1 ? `left:${x - q.k * .42}px` : `left:${x}px;translate:-50%`}">${b.t}</div>` }).join(''))
+}
+
+// ---------- Blaetter ----------
+const seg = (o, now, key) => `<div class="seg">${o.map(([v, t]) => `<button class="${String(now) === String(v) ? 'on' : ''}" data-${key}="${v}">${t}</button>`).join('')}</div>`
+const RANG = [['Royal Flush', 'ST SJ SQ SK SA'], ['Straight Flush', 'H5 H6 H7 H8 H9'], ['Vierling', 'C9 D9 H9 S9 HK'], ['Full House', 'CQ HQ SQ D7 S7'], ['Flush', 'D2 D6 D9 DJ DA'], ['Straße', 'C4 H5 S6 D7 C8'], ['Drilling', 'CJ HJ SJ D3 S9'], ['Zwei Paare', 'HA SA C8 D8 HQ'], ['Paar', 'CT HT S4 D7 CK'], ['Hohe Karte', 'SA HJ C8 D5 C2']]
+export const SHEETS = {
+  poker: () => `<div class="pane pap"><h2>Pokerturnier</h2><div>Texas Hold’em gegen ${nameOf(1)}, ${nameOf(2)} und ${nameOf(3)}. Alle starten mit ${num(CHIPS)} Chips. Wer am Ende alle hat, gewinnt.</div>${running() ? btn('presume', `Weiterspielen, Hand ${S.t.hand + (S.t.done ? 0 : 1)}`, 'm') : ''}
+    <div><div class="lab">Gegner</div>${seg(Object.entries(LV), S.set.level, 'plv')}</div><div><div class="lab">Länge, rund ${LEN[S.set.len][1]} Hände</div>${seg(Object.entries(LEN).map(([k, v]) => [k, v[0]]), S.set.len, 'plen')}</div>
+    ${helpRow()}<div class="two">${btn('prank', 'Was schlägt was?')}${btn('phow', 'So geht’s')}</div>${btn('pnew', running() ? 'Neues Turnier' : 'Platz nehmen', running() ? '' : 'm')}${btn('close', 'Zurück')}<div class="note" style="color:#6b5038">Nur Spielchips, kein Geld.${S.stats.n ? ` Bisher ${S.stats.won} von ${S.stats.n} Turnieren gewonnen.` : ''}</div></div>`,
+  pmenu: () => { const t = S.t, left = t.len - t.hand % t.len; return `<div class="pane dark"><h2>Kurze Pause</h2><div>Hand ${t.hand + (t.done ? 0 : 1)}. ${t.hand / t.len >= E.LEVELS.length - 1 ? 'Die Blinds steigen nicht mehr.' : `Die Blinds steigen in ${left} ${left === 1 ? 'Hand' : 'Händen'}.`} Gegner: ${LV[t.level]}.</div>${btn('close', 'Weiterspielen', 'm')}<div class="two">${btn('prank', 'Was schlägt was?')}${btn('phow', 'So geht’s')}${btn('prefs', 'Einstellungen')}${btn('looks', 'Design')}${btn('phelp', S.set.help ? 'Handhilfe aus' : 'Handhilfe an')}${btn('full', 'Vollbild')}</div>${btn('home', 'Zur Startseite')}<div class="note">Der Stand ist gespeichert, du kannst jederzeit weiterspielen.</div></div>` },
+  prank: () => `<div class="pane pap"><h2>Was schlägt was?</h2><div>Oben gewinnt. Es zählen immer die besten fünf Karten aus deinen zwei und den fünf auf dem Tisch.</div><div class="prang">${RANG.map(([t, c]) => `<div><b>${t}</b><span>${c.split(' ').map(x => `<i class="t${x[0]}">${SYM[x[0]]}${label(x)}</i>`).join('')}</span></div>`).join('')}</div>${btn('close', 'Alles klar', 'm')}</div>`,
+  phow: () => `<div class="pane dark"><h2>So geht’s</h2><div><b>Karten:</b> Du bekommst zwei verdeckte Karten. In die Mitte kommen nach und nach fünf offene für alle: erst drei, dann eine, dann noch eine.</div><div><b>Setzen:</b> Nach jedem Schritt gehst du mit, erhöhst oder steigst aus. Hat noch niemand gesetzt, kannst du kostenlos schieben.</div><div><b>Gewinnen:</b> Die beste Hand bekommt den Topf. Oder alle anderen steigen aus.</div><div><b>Blinds:</b> Zwei Spieler zahlen vor jeder Hand einen Pflichteinsatz. Er wandert reihum und steigt im Lauf des Turniers. „G“ markiert den Geber.</div><div><b>Chance:</b> So oft gewinnt deine Hand gegen zufällige Karten. Hat jemand hoch gesetzt, ist sie meist schlechter als angezeigt.</div><div><b>Schneller:</b> Ein Tipp auf den Tisch überspringt die Wartezeit.</div>${btn('close', 'Alles klar', 'm')}</div>`,
+  pquit: () => `<div class="pane dark"><h2>Neues Turnier?</h2><div>Das laufende Turnier geht dabei verloren.</div><div class="two">${btn('poker', 'Abbrechen')}${btn('pstart', 'Neu starten', 'm')}</div></div>`,
+  pend: () => { const t = S.t, o = [0, 1, 2, 3].sort((a, b) => t.rank[a] - t.rank[b]), me = t.rank[0]; return `<div class="pane dark"><h2>${me === 1 ? 'Turnier gewonnen!' : `Du bist ${PLACE[me]}`}</h2><div class="trk pend">${[1, 2, 3].map(p => `<div>${who(IDS[p], t.rank[p] < me ? 'froh' : 'sauer', 'face')}</div>`).join('')}</div><div class="board"><table>${o.map(p => `<tr class="${p ? '' : 'sum'}"><td>${t.rank[p]}. ${nameOf(p)}</td><td>${t.rank[p] === 1 ? 'alle Chips' : `raus in Hand ${t.outAt[p]}`}</td></tr>`).join('')}</table></div><div class="note">${S.stats.won} von ${S.stats.n} ${S.stats.n === 1 ? 'Turnier' : 'Turnieren'} gewonnen. Gegner: ${LV[t.level]}.</div><div class="two">${btn('home', 'Startseite')}${btn('pstart', 'Revanche', 'm')}</div></div>` }
+}
+const helpRow = () => `<button class="row ${S.set.help ? 'on' : ''}" data-do="phelp" aria-pressed="${S.set.help}"><span>Handhilfe<small>Zeigt, was du hast, und deine Chance</small></span><i class="tg"></i></button>`
+export const over = () => C.view() === 'poker' && !!S.t?.over && !!ui.res
+export function init(ctx) { C = ctx; restore() }
+export const unlearn = () => { S.skill = L.freshSkill(); save() }
+export const forget = () => cache.clear()
+DO.phow = () => C.sheet('phow')

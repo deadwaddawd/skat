@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node tools/release.mjs --check && node test/engine.test.mjs && node test/notes.test.mjs
+      - run: node tools/release.mjs --check && node test/engine.test.mjs && node test/notes.test.mjs && node poker/test/regeln.test.mjs && node poker/test/bot.test.mjs && node poker/test/worte.test.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -1,0 +1,6 @@
+import assert from 'node:assert/strict'; import { helpText, five } from '../../app/poker/worte.js'; import { card, rate } from '../../app/poker/hand.js'; import * as L from '../../app/poker/stufen.js'
+const f = t => t ? t.split(' ').map(card) : []
+for (const [h, b, t] of [['As Js', 'Jh 7s 2s', 'Paar Buben, Flush möglich'], ['7c 2c', '', 'Sieben und Zwei, gleiche Farbe'], ['9c 8d', 'Jh Js 2s', 'Paar Buben (liegt für alle)'], ['5c 5d', '5h Js Jc', 'Full House, Fünfer und Buben'], ['As 2d', '3h 4c 5s Kd Kh', 'Straße bis Fünf'], ['As Ks', 'Qs Js Ts 2d 2c', 'Royal Flush'], ['Ac Ad', 'Jh Js 7s 7d 2c', 'Zwei Paare, Asse und Buben'], ['9c 8d', '7h 6s Kd', 'Hohe Karte König, Straße möglich']]) assert.equal(helpText(f(h), f(b)), t)
+for (let i = 0; i < 3000; i++) { const d = [...Array(52).keys()].sort(() => Math.random() - .5).slice(0, 7), x = five(d); assert.equal(x.length, 5); assert.equal(rate(x), rate(d)) }
+const s = L.freshSkill(), a = L.weak('auto', s); for (let i = 0; i < 100; i++) L.learn(s, 0); assert.ok(L.weak('auto', s) < a, 'gute Zuege machen die Bots staerker'); for (let i = 0; i < 200; i++) L.learn(s, .2); assert.ok(L.weak('auto', s) > 1); assert.equal(L.weak('schwer', s), 0); assert.deepEqual(L.cleanSkill({ sum: 'x' }), L.freshSkill())
+console.log('Worte und Stufen ok')

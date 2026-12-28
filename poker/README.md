@@ -1,10 +1,9 @@
-# Poker: Machbarkeitstest
+# Poker: Messungen und Tests
 
-Noch nicht Teil der App (liegt bewusst außerhalb von `app/`, wird nicht veröffentlicht).
+Das Spiel selbst liegt in `app/poker.js` und `app/poker/`. Hier liegen nur Tests und Vergleichsgegner.
 
-- `hand.js` Handbewertung und Gewinnchance, `engine.js` Regeln (Texas Hold'em ohne Limit, Side Pots, Ante, Turnier), `bot.js` eigener Bot
 - `test/deepbot.js` Nachbau von DeepBot samt Übungsgegnern, nur zum Messen. Gewichte `*.bin` aus https://github.com/tamlhp/deepbot-poker (Apache-2.0, `DEEPBOT-LICENSE.txt`), aus den `.pkl`-Dateien in reine Float32-Zahlen umgewandelt
-- `node test/regeln.test.mjs`, `node test/bot.test.mjs`
+- `node poker/test/regeln.test.mjs`, `bot.test.mjs`, `worte.test.mjs`; Varianten vergleichen: `duell.mjs`, Stufen: `stufen.mjs`
 - `node test/arena.mjs <Sek> <Startzahl> <Held> <Gegner,…> | node test/zeigen.mjs`; `node test/lupe.mjs 3000 pstrat,call,deep '{}' 5` zeigt teure Hände
 
 ## Ergebnis (28.12.2026, Turniersiege, Stapel 1500, Blinds ab 10/20, alle 90 Hände höher)
@@ -21,4 +20,10 @@ Noch nicht Teil der App (liegt bewusst außerhalb von `app/`, wird nicht veröff
 
 Die unteren vier Tische sind die, an denen DeepBot trainiert wurde; an ihnen wurde auch `stake` des eigenen Bots eingestellt.
 
-Offen: Der eigene Bot eröffnet vom Geberplatz fast jede Hand (auch 72), weil er Gegenerhöhungen nicht einrechnet. Gegen Menschen ungeprüft.
+## Seit der ersten Version
+
+- Der Bot eröffnet vor dem Flop nur noch die besten Hände (`open`: 80 % im Duell der Blinds, 50 % vom Geberplatz, 32 % davor). Je rund 600 Turniere einer gegen drei: neu gegen alt 28,8 % ±2,6, alt gegen neu 26,5 % ±2,4 (Zufall 25 %). Die Tabelle oben stammt von davor.
+- „Automatisch“, je 380 bis 430 Turniere mit simulierten Menschen: stark 31 % ±5, mittel 31 % ±4, schwach 31 % ±5, sehr schwach 24 % ±4.
+- Feste Stufen, je 160 bis 210 Turniere (stark, mittel, schwach, sehr schwach): Leicht 41, 28, 27, 24 %, Schwer 25, 24, 19, 15 %. Mittel wurde danach von 0,4 auf 0,5 gestellt.
+
+Offen: gegen Menschen ungeprüft.

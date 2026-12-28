@@ -1,6 +1,6 @@
-# Stammtisch: Skat
+# Stammtisch: Skat und Poker
 
-Skat gegen zwei Bots im Browser, fürs Handy im Hoch- und Querformat. Kein Server, keine Anmeldung, offline spielbar.
+Skat gegen zwei Bots und Pokerturniere (Texas Hold’em, nur Spielchips) gegen drei Bots im Browser, fürs Handy im Hoch- und Querformat. Kein Server, keine Anmeldung, offline spielbar.
 
 - Die App liegt vollständig in `app/` und braucht keinen Bauschritt. Lokal starten: `npx serve app`
 - Aufbau und Regeln für Änderungen: [BAUPLAN.md](BAUPLAN.md)

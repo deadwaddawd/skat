@@ -10,6 +10,7 @@ import { LOOKS, setLook, pack } from './looks.js'
 import { freshStats, cleanStats, FEATS, countGame, countMatch } from './stats.js'
 import { freshNotes, cleanNotes, takeNotes, noteBid, niveau, opponent, partner, fixed, read } from './notes.js'
 import { brain, ask, loadBrain } from './brain.js'
+import * as P from './poker.js'
 
 const $ = s => document.querySelector(s), app = $('#app'), KEY = 'stammtisch.v1'
 const LEVELS = ['auto', 'leicht', 'mittel', 'schwer'], LNAME = { auto: 'Automatisch', leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' }
@@ -477,15 +478,16 @@ function middle() {
 
 function start() {
   const el = $('#start'); el.hidden = ui.view !== 'start'; if (el.hidden) return
-  const { W, H, land } = L, sideways = land && H <= 560, w = sideways ? W * .46 : W, h = sideways ? H : Math.max(Math.min(H * .43, 400), Math.min(H - 590 * L.u, 560)), fw = Math.min(w, 560) / 3, m = M()
+  const { W, H, land } = L, sideways = land && H <= 560, w = sideways ? W * .46 : W, h = sideways ? H : Math.max(Math.min(H * .43, 400), Math.min(H - 665 * L.u, 560)), fw = Math.min(w, 560) / 3, m = M()
   const kb = Object.keys(FIG).find(f => !S.opp.includes(f)), order = [S.opp[0], kb, S.opp[1]]
   const load = brain.state === 'loading' ? `<div><div class="note" style="margin-bottom:5px">Die Skat-KI wird geladen: ${Math.round(brain.progress * 100)} %</div><div class="meter"><i style="width:${brain.progress * 100}%"></i></div></div>` : brain.state === 'failed' ? '<div class="note">Die Skat-KI ließ sich nicht laden. Bis dahin spielen alle nach einfachen Regeln. <button data-do="reload" style="text-decoration:underline;min-height:44px">Noch mal laden</button></div>' : ''
   const top = el.scrollTop
   el.innerHTML = `<div class="room" style="height:${h}px">${wall(w, h)}${sign()}<div class="trio" style="top:${h - fw * 1.02 - 30}px">${order.map((f, i) => `<div style="transform:scale(${i === 1 ? .82 : 1.05});transform-origin:50% 100%">${who(f, i === 1 ? 'ruhig' : 'froh')}</div>`).join('')}</div><div class="rim" style="left:0;right:0;bottom:0;height:38px"></div>${order.map((f, i) => `<div class="pl" style="left:${w / 2 + (i - 1) * fw}px;bottom:6px">${FIG[f].name}</div>`).join('')}</div>
   <div class="st"><div class="seats">${order.map((f, i) => `<div class="${i === 1 ? 'seat off' : 'seat'}"><button data-swap="${f}" style="width:100%;min-height:44px" aria-label="${FIG[f].name} ${i === 1 ? 'an den Tisch holen' : 'zuschauen lassen'}"><b>${i === 1 ? 'schaut zu' : FIG[f].name}</b><span>${i === 1 ? 'an den Tisch holen' : FIG[f].art}</span></button>${i === 1 ? '' : `<button class="lvl" data-lvl="${f}">${LNAME[S.level[f]]}</button>`}</div>`).join('')}</div>
-  ${m && !m.over ? btn('resume', `Weiterspielen, Spiel ${m.n} von ${m.len}`, 'm') : btn('new', 'Skat spielen', 'm')}
+  ${m && !m.over ? btn('resume', `Skat weiterspielen, Spiel ${m.n} von ${m.len}`, 'm') : btn('new', 'Skat spielen', 'm')}
+  ${btn('poker', P.state().t && !P.state().t.over ? 'Poker weiterspielen' : 'Poker spielen', 'm')}
   <div class="two">${m && !m.over ? btn('new', 'Neue Partie') : btn('words', 'Begriffe')}${btn('stats', 'Statistik')}${btn('rules', 'Hausregeln')}${btn('prefs', 'Einstellungen')}${btn('looks', 'Design')}${btn('how', 'Bedienung')}</div>${load}
-  <div class="note">${S.set.len} Spiele, Rommé folgt später. <button data-do="about" style="text-decoration:underline;min-height:44px">Über das Spiel</button>${install ? '<br><button data-do="install" style="text-decoration:underline;min-height:44px">Auf den Startbildschirm legen</button>' : ''}</div></div>`
+  <div class="note">Eine Skatpartie hat ${S.set.len} Spiele. <button data-do="about" style="text-decoration:underline;min-height:44px">Über das Spiel</button>${install ? '<br><button data-do="install" style="text-decoration:underline;min-height:44px">Auf den Startbildschirm legen</button>' : ''}</div></div>`
   el.scrollTop = top
 }
 
@@ -503,7 +505,7 @@ const SHEETS = {
   menu: () => `<div class="pane dark"><h2>Kurze Pause</h2>${btn('close', 'Weiterspielen', 'm')}<div class="two">${btn('score', 'Spielstand')}${btn('stats', 'Statistik')}${btn('rules', 'Hausregeln')}${btn('prefs', 'Einstellungen')}${btn('looks', 'Design')}${btn('full', 'Vollbild')}${btn('how', 'Bedienung')}${btn('words', 'Begriffe')}</div>${S.dev.on ? btn('dev', 'Testmodus') : ''}${btn('home', 'Zur Startseite')}<div class="note">Der Stand ist gespeichert, du kannst jederzeit weiterspielen.</div></div>`,
   score: () => `<div class="pane dark"><h2>Spielstand</h2>${M().rows.length ? board(36) : '<div>Noch ist kein Spiel zu Ende.</div>'}${btn('close', 'Zurück', 'm')}</div>`,
   how: () => `<div class="pane dark"><h2>So geht’s</h2><div><b>Reizen:</b> „Ja“ hält das Gebot, „Passen“ steigt aus.</div><div><b>Drücken:</b> Zwei Karten antippen, dann das Spiel wählen.</div><div><b>Ausspielen:</b> Antippen hebt die Karte, ein zweiter Tipp spielt sie. Dunkle Karten darfst du gerade nicht legen.</div><div><b>Schneller:</b> Ein Tipp auf den Tisch überspringt die Wartezeit.</div><div><b>Drehen:</b> Du kannst das Handy jederzeit drehen.</div>${btn('close', 'Alles klar', 'm')}</div>`,
-  about: () => `<div class="pane dark"><h2>Über das Spiel</h2><div>Das Spiel läuft ganz auf deinem Gerät. Karten, Züge und Spielstand verlassen es nicht.</div><div>Gegner auf „Automatisch“ merken sich, wie du spielst, und stellen sich auf dich ein. Auch das bleibt nur hier. <button data-do="tear" style="text-decoration:underline;min-height:44px">Gemerktes löschen</button></div><div>Alle Gegner nutzen SkatZero, eine freie Skat-KI von Jimboom7 (MIT-Lizenz): „Leicht“ und „Mittel“ gebremst, „Schwer“ mit voller Stärke. „Automatisch“ passt sich dir an.</div><div>Alle Bots kennen nur ihre eigene Hand, das Reizen und die gespielten Karten.</div><div>Das Design Kanzlerrunde ist Satire: gezeichnete Figuren, alle Sprüche frei erfunden.</div><a href="LICENSES.txt" style="color:#ffe3a0;padding:10px 0">Lizenztexte</a>${btn('close', 'Zurück', 'm')}</div>`,
+  about: () => `<div class="pane dark"><h2>Über das Spiel</h2><div>Das Spiel läuft ganz auf deinem Gerät. Karten, Züge und Spielstand verlassen es nicht.</div><div>Gegner auf „Automatisch“ merken sich, wie du spielst, und stellen sich auf dich ein, beim Skat und beim Poker. Auch das bleibt nur hier. <button data-do="tear" style="text-decoration:underline;min-height:44px">Gemerktes löschen</button></div><div>Beim Skat nutzen alle Gegner SkatZero, eine freie Skat-KI von Jimboom7 (MIT-Lizenz): „Leicht“ und „Mittel“ gebremst, „Schwer“ mit voller Stärke. „Automatisch“ passt sich dir an.</div><div>Beim Poker spielt ein eigener Bot, alle drei gleich stark. Es geht nur um Spielchips.</div><div>Alle Bots kennen nur ihre eigenen Karten und das, was offen auf dem Tisch passiert ist.</div><div>Das Design Kanzlerrunde ist Satire: gezeichnete Figuren, alle Sprüche frei erfunden.</div><a href="LICENSES.txt" style="color:#ffe3a0;padding:10px 0">Lizenztexte</a>${btn('close', 'Zurück', 'm')}</div>`,
   code: () => `<div class="pane dark"><h2>Code</h2><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" aria-label="Code">${ui.wrong ? '<div>Der Code stimmt nicht.</div>' : ''}<div class="two">${btn('about', 'Zurück')}${btn('unlock', 'Öffnen', 'm')}</div></div>`,
   dev() {
     const d = S.dev, tg = (l, n, key) => `<button class="row ${d[key] ? 'on' : ''}" data-dev="${key}" aria-pressed="${d[key]}"><span>${l}<small>${n}</small></span><i class="tg"></i></button>`
@@ -613,14 +615,14 @@ app.addEventListener('pointermove', e => { // Finger auf der Kurve zeigt den Sta
   const k = e.target.closest?.('.kurve'); if (!k) return; const p = k.dataset.p.split(',').map(Number), b = k.querySelector('svg').getBoundingClientRect(), i = Math.max(0, Math.min(p.length - 1, Math.round((e.clientX - b.left) / b.width * (p.length - 1))))
   k.querySelector('span').textContent = i ? `Nach Spiel ${i}: ${sgn(p[i])}` : 'Start: 0'; const c = k.querySelector('circle'), lo = Math.min(...p), span = Math.max(...p) - lo || 1; c.setAttribute('cx', 6 + i / (p.length - 1) * 288); c.setAttribute('cy', 84 - (p[i] - lo) / span * 74)
 })
-app.addEventListener('input', e => { const k = e.target.dataset.range; if (!k) return; S.dev[k] = +e.target.value; e.target.closest('label').querySelector('b').textContent = e.target.value; save() })
+app.addEventListener('input', e => { if (P.input(e)) return; const k = e.target.dataset.range; if (!k) return; S.dev[k] = +e.target.value; e.target.closest('label').querySelector('b').textContent = e.target.value; save() })
 app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'code') { DO.unlock(); draw() } })
 function word(k) { const el = $('#word'); el.hidden = !k; if (k) el.innerHTML = `<div class="pap"><h2>${WORDS[k][0]}</h2><p>${WORDS[k][1]}</p></div>` }
 function sheet() { const el = $('#sheet'), html = ui.sheet ? SHEETS[ui.sheet]() : ''; el.hidden = !html; if (el._h !== html) { const t = el._n === ui.sheet ? el.scrollTop : 0; el.innerHTML = el._h = html; el._n = ui.sheet; el.scrollTop = t } }
 
 function draw() {
   app.classList.toggle('four', S.set.four); app.classList.toggle('calm', S.set.calm || rush()); app.classList.toggle('flott', rush())
-  start(); const t = ui.view === 'table'; for (const id of ['#scene', '#mid', '#bar', '#cards']) $(id).hidden = !t
+  start(); P.draw(); const t = ui.view === 'table'; for (const id of ['#scene', '#mid', '#bar', '#cards']) $(id).hidden = !t
   if (t) { cards(); scene(); middle() }
   bubbles(); sheet(); watch(); dev()
 }
@@ -636,12 +638,12 @@ async function awake() { try { wake = await navigator.wakeLock.request('screen')
 const enter = () => { full(); awake(); try { if (!history.state?.table) history.pushState({ table: 1 }, '') } catch (e) { /* egal */ } }
 function begin(fn) { enter(); if (brain.state === 'loading') { ui.sheet = 'wait'; ui.after = fn; draw() } else { ui.sheet = null; fn() } }
 const DO = {
-  menu: () => { ui.sheet = 'menu' }, score: () => { ui.sheet = 'score' }, how: () => { ui.sheet = 'how' }, about: () => { ui.sheet = 'about' }, rules: () => { ui.sheet = 'rules' }, prefs: () => { ui.sheet = 'prefs' }, words: () => { ui.sheet = 'words' }, kontra: myContra, dev: () => { ui.sheet = 'dev' }, lauf: () => { ui.copied = ''; ui.sheet = 'lauf' }, laufstart: () => { testRun() }, laufstop: stopRun, laufcopy: () => { copyRun() }, devoff: () => { S.dev = fresh().dev; ui.tip = null; save(); DO.close() }, unlock: () => { ui.wrong = $('#code').value.trim().toUpperCase() !== 'GIG'; if (!ui.wrong) { S.dev.on = true; save(); ui.sheet = 'dev' } }, re: () => myRe(true), nore: () => myRe(false), coach: () => { coach() }, history: () => { ui.past = null; ui.sheet = 'history' }, last: () => { ui.sheet = 'last' },
+  ...P.DO, menu: () => { ui.sheet = ui.view === 'poker' ? 'pmenu' : 'menu' }, score: () => { ui.sheet = 'score' }, how: () => { ui.sheet = 'how' }, about: () => { ui.sheet = 'about' }, rules: () => { ui.sheet = 'rules' }, prefs: () => { ui.sheet = 'prefs' }, words: () => { ui.sheet = 'words' }, kontra: myContra, dev: () => { ui.sheet = 'dev' }, lauf: () => { ui.copied = ''; ui.sheet = 'lauf' }, laufstart: () => { testRun() }, laufstop: stopRun, laufcopy: () => { copyRun() }, devoff: () => { S.dev = fresh().dev; ui.tip = null; save(); DO.close() }, unlock: () => { ui.wrong = $('#code').value.trim().toUpperCase() !== 'GIG'; if (!ui.wrong) { S.dev.on = true; save(); ui.sheet = 'dev' } }, re: () => myRe(true), nore: () => myRe(false), coach: () => { coach() }, history: () => { ui.past = null; ui.sheet = 'history' }, last: () => { ui.sheet = 'last' },
   hands: () => { ui.sheet = 'hands' }, result: () => { ui.sheet = ui.past ? 'past' : 'result' }, full: () => { full(); ui.sheet = null },
-  close: () => { if (ui.sheet === 're') return myRe(false); ui.past = null; ui.sheet = ui.view === 'table' && G()?.phase === 'done' ? (M().over ? 'final' : 'result') : null },
-  home: () => { run++; ui.view = 'start'; ui.sheet = null; ui.say = {}; ui.think = null; ui.hold = null; clearCards(); if (M()?.over) S.match = null; save(); wake?.release?.().catch(() => {}) },
+  close: () => { if (ui.sheet === 're') return myRe(false); ui.past = null; ui.sheet = ui.view === 'table' && G()?.phase === 'done' ? (M().over ? 'final' : 'result') : null; if (ui.view === 'start' && ui.back) { ui.sheet = ui.back; ui.back = null } },
+  home: () => { P.stop(); run++; ui.view = 'start'; ui.sheet = null; ui.say = {}; ui.think = null; ui.hold = null; clearCards(); if (M()?.over) S.match = null; save(); wake?.release?.().catch(() => {}) },
   new: () => { if (M() && !M().over) ui.sheet = 'quit'; else begin(newMatch) }, fresh: () => begin(newMatch), resume: () => begin(() => { ui.deal = true; go() }),
-  notes: () => { ui.sheet = 'notes' }, looks: () => { ui.sheet = 'looks' }, tear: () => { ui.sheet = 'tear' }, torn: () => { S.notes = freshNotes(); save(); ui.sheet = 'about' },
+  notes: () => { ui.sheet = 'notes' }, looks: () => { ui.sheet = 'looks' }, tear: () => { ui.sheet = 'tear' }, torn: () => { S.notes = freshNotes(); P.unlearn(); save(); ui.sheet = 'about' },
   review: () => { analyse() }, stats: () => { ui.sheet = 'stats' }, wipe: () => { ui.sheet = 'wipe' }, wiped: () => { S.stats = freshStats(); LOG = []; try { localStorage.removeItem(LKEY) } catch (e) { /* egal */ } save(); ui.sheet = 'stats' }, install: () => { install?.prompt(); install = null },
   nowait: () => { const f = ui.after; ui.after = null; ui.sheet = null; f?.() }, reload: () => loadBrain(),
   pass: () => myBid(false), bid: () => myBid(true), take: () => pickup(false), hand: () => pickup(true), declare: myGame,
@@ -659,25 +661,26 @@ app.addEventListener('click', e => {
   if (d.mins) { S.dev.mins = +d.mins; save(); return draw() }
   if (d.speed) { S.dev.speed = +d.speed; save(); return draw() }
   if (d.dev) { S.dev[d.dev] = !S.dev[d.dev]; save(); return draw() }
+  if (P.click(d)) return draw()
   if (d.do) { document.querySelector('.fox')?.remove(); DO[d.do](); return draw() }
   if (d.card) return ui.hold ? skip?.() : tapCard(d.card)
   if (d.past) { ui.past = LOG[d.past]; ui.sheet = 'past'; return draw() }
   if (d.coach) { coach(+d.coach); return draw() }
   if (d.kind) { ui.kind = d.kind; ui.ann = {}; if (d.kind === 'N' && !E.canNull(G(), false)) ui.ann.ouvert = true; return draw() }
   if (d.opt) { ui.ann[d.opt] = !ui.ann[d.opt]; if (d.opt === 'ouvert' && ui.ann.ouvert && ui.kind !== 'N') ui.ann.schneider = ui.ann.schwarz = true; if (d.opt === 'schwarz' && ui.ann.schwarz) ui.ann.schneider = true; if (d.opt === 'schneider' && !ui.ann.schneider) ui.ann.schwarz = ui.ann.ouvert = false; if (d.opt === 'schwarz' && !ui.ann.schwarz) ui.ann.ouvert = false; return draw() }
-  if (d.set) { S.set[d.set] = JSON.parse(d.val); if (d.set === 'help') ui.helpFor = null; if (d.set === 'bock' && !S.set.bock) S.set.ramsch = Math.min(1, S.set.ramsch); sound.setSound(S.set); sound.wakeSound(); if (d.set === 'look' && setLook(S.set.look)) { ui.say = {}; clearCards() } save(); if (d.set === 'help' && G()?.phase === 'bid' && ui.view === 'table') help(); return draw() }
+  if (d.set) { S.set[d.set] = JSON.parse(d.val); if (d.set === 'help') ui.helpFor = null; if (d.set === 'bock' && !S.set.bock) S.set.ramsch = Math.min(1, S.set.ramsch); sound.setSound(S.set); sound.wakeSound(); if (d.set === 'look' && setLook(S.set.look)) { P.forget(); ui.say = {}; clearCards() } save(); if (d.set === 'help' && G()?.phase === 'bid' && ui.view === 'table') help(); return draw() }
   if (d.lvl) { S.level[d.lvl] = LEVELS[(LEVELS.indexOf(S.level[d.lvl]) + 1) % 4]; save(); loadBrain(); return draw() }
   if (d.swap) { // Zuschauer kommt an den Tisch, dafuer steht jemand auf
     if (M() && !M().over) { ui.sheet = 'locked'; return draw() }
     const kb = Object.keys(FIG).find(f => !S.opp.includes(f)); if (d.swap === kb) S.opp = [S.opp[1], kb]; else S.opp = S.opp.map(o => o === d.swap ? kb : o); save(); return draw()
   }
-  if (e.target.id === 'sheet') { if (['menu', 'score', 'stats', 'notes', 'looks', 'how', 'about', 'rules', 'prefs', 'words', 'history', 'past', 'dev', 'code', 'last', 'quit', 'locked'].includes(ui.sheet)) { DO.close(); draw() } return }
-  if (!e.target.closest('#start, #sheet')) skip?.()
+  if (e.target.id === 'sheet') { if (['menu', 'score', 'stats', 'notes', 'looks', 'how', 'about', 'rules', 'prefs', 'words', 'history', 'past', 'dev', 'code', 'last', 'quit', 'locked', 'poker', 'pmenu', 'prank', 'phow'].includes(ui.sheet)) { DO.close(); draw() } return }
+  if (!e.target.closest('#start, #sheet, #pbar')) { skip?.(); P.tap() }
 })
 SHEETS.locked = () => `<div class="pane dark"><h2>Erst fertig spielen</h2><div>In der laufenden Partie bleiben die Plätze besetzt. Mit „Neue Partie“ kannst du danach tauschen.</div>${btn('close', 'Alles klar', 'm')}</div>`
 // Zurueck-Geste: erst ein offenes Blatt schliessen, dann das Menue zeigen, statt das Spiel zu verlassen
-addEventListener('popstate', () => { word(null); if (ui.view !== 'table') return; ui.sheet && ui.sheet !== 'menu' ? DO.close() : ui.sheet = ui.sheet ? null : 'menu'; try { history.pushState({ table: 1 }, '') } catch (e) { /* egal */ } draw() })
-document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return sound.hushSound(); sound.wakeSound(); if (ui.view === 'table') awake() })
+addEventListener('popstate', () => { word(null); if (ui.view === 'start') return; const men = ui.view === 'poker' ? 'pmenu' : 'menu'; ui.sheet && ui.sheet !== men ? (P.over() ? DO.home() : DO.close()) : ui.sheet = ui.sheet ? null : men; if (ui.view === 'start') return draw(); try { history.pushState({ table: 1 }, '') } catch (e) { /* egal */ } draw() })
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return sound.hushSound(); sound.wakeSound(); if (ui.view !== 'start') awake() })
 let rz; const resized = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { measure(); draw() }) }
 new ResizeObserver(resized).observe(app); addEventListener('orientationchange', resized)
 brain.onchange = () => {
@@ -685,6 +688,8 @@ brain.onchange = () => {
   if (ui.view === 'start' || ui.sheet === 'wait' || ui.sheet === 'review') draw()
 }
 
+Object.assign(SHEETS, P.SHEETS)
+P.init({ L: () => L, view: () => ui.view, pace, draw: () => draw(), sheet: k => { if (ui.view === 'start' && k !== 'poker' && ui.sheet === 'poker') ui.back = k === 'pquit' ? null : 'poker'; ui.sheet = k }, enter: () => { enter(); ui.sheet = null; ui.view = 'poker' } })
 function boot(hot) {
   restore(hot?.S || load()); setLook(S.set.look); loadLog(); sound.setSound(S.set)
   if (M()?.lim && !Array.isArray(M().lim)) M().lim = null
@@ -703,4 +708,4 @@ async function offline() {
     if (!navigator.serviceWorker.controller) await Promise.race([new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })), new Promise(r => setTimeout(r, 6000))])
   } catch (e) { /* dann eben nur online */ }
 }
-window.stammtisch = { state: () => S, ui } // fuer Tests
+window.stammtisch = { state: () => S, ui, poker: P } // fuer Tests

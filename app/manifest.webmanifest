@@ -1,7 +1,7 @@
 {
- "name": "Stammtisch: Skat",
+ "name": "Stammtisch: Skat und Poker",
  "short_name": "Stammtisch",
- "description": "Skat gegen Mia, Otto und Lena. Ohne Anmeldung, auch offline.",
+ "description": "Skat und Poker gegen Mia, Otto und Lena. Ohne Anmeldung, auch offline.",
  "lang": "de",
  "start_url": "./",
  "scope": "./",

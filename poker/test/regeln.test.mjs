@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict'; import { card, rate, kind, equity } from '../hand.js'; import * as E from '../engine.js'
+import assert from 'node:assert/strict'; import { card, rate, kind, equity } from '../../app/poker/hand.js'; import * as E from '../../app/poker/engine.js'
 const v = t => rate(t.split(' ').map(card)), gt = (a, b) => assert(v(a) > v(b), a + ' > ' + b), eq = (a, b) => assert.equal(v(a), v(b))
 gt('As Ks Qs Js Ts 2c 3d', 'Ah Ad Ac As Kd 2c 3d'); gt('5s 4s 3s 2s As Kd Kc', '9h 9d 9c 9s Kd'); gt('Ah Ad Ac Kd Kh 2c 3d', 'As Qs 9s 5s 2s Kd Kc'); gt('6h 5d 4c 3d 2h Kd Kc', 'As 2d 3c 4d 5h Kd Kc'); gt('Ah Ad Kc Kd 5h', 'Ah Ad Qc Qd Kh'); gt('Ah Ad 9c 5d 3h', 'Ah Ad 9c 5d 2h'); eq('Ah Kd 9c 9d 8h 7s 2c', 'As Kh 9c 9d 8h 7s 3c'); gt('Kh Kd Kc 4d 4h 4s 2c', 'Qh Qd Qc Ad Ah 3s 2c'); eq('Ah Ad Kc Kd Qc Qd 2h', 'Ah Ad Kc Kd Qc Js 2h')
 // Haeufigkeiten aller 5-Karten-Haende muessen exakt stimmen
