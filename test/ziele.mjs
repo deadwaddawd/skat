@@ -1,4 +1,4 @@
-// Misst Kennzahlen fuer viele Einstellungen mit denselben Karten. node test/ziele.mjs messen <sekunden> <startzahl> <datei> <niveau:allein/gegen> ...   |   lauf <sekunden> <startzahl> <datei> <niveau> ...   |   node test/ziele.mjs zeigen <dateien>
+// Misst Kennzahlen fuer viele Einstellungen mit denselben Karten. node test/ziele.mjs messen <sekunden> <startzahl> <datei> <niveau:allein/gegen oder niveau:leicht|mittel|schwer[/zweiter]> ...   |   lauf <sekunden> <startzahl> <datei> <niveau> ...   |   node test/ziele.mjs zeigen <dateien>
 // Ziele: 12er-Partien 40-45 %, Alleinspiele 75-85 %, Gegenspiele 25-35 %, selbst Alleinspieler 28-35 %
 import fs from 'node:fs'; import * as E from '../app/engine.js'
 const [mode, ...a] = process.argv.slice(2), mul = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
@@ -10,7 +10,7 @@ if (mode === 'messen' || mode === 'lauf') {
   if (mode === 'lauf') { const { freshNotes, takeNotes, niveau } = await import('../app/notes.js'), LEN = 60
     for (let r = 0; Date.now() - t0 < a[0] * 1000; r++) { const N = conf.map(freshNotes)
       for (let i = 0; i < LEN; i++) { AI.memo.on = new Map(); for (const [j, c] of conf.entries()) { const n = N[j], b = { ...n.bot }, { g, raw } = await playGame({ ...me(+c), bs: b.solo, bd: b.def, raw: true }, i % 3, mul(+a[1] * 100000 + r * 1000 + i)); takeNotes(n, AI.analyse(raw), raw); (R[c] ??= []).push([g.declarer, +g.won, g.score, i, niveau(n), b.solo, b.def]) } } } }
-  else for (let i = 0; Date.now() - t0 < a[0] * 1000; i++) { AI.memo.on = new Map(); for (const c of conf) { const [lv, x] = c.split(':'), [bs, bd] = x.split('/').map(Number), { g } = await playGame({ ...me(+lv), bs, bd }, i % 3, mul(+a[1] * 100000 + i)); (R[c] ??= []).push([g.declarer, +g.won, g.score]) } }
+  else for (let i = 0; Date.now() - t0 < a[0] * 1000; i++) { AI.memo.on = new Map(); for (const c of conf) { const [lv, x] = c.split(':'), y = x.split('/'), fest = isNaN(y[0]) ? { stufe: [null, y[0], y[1] || y[0]] } : { bs: +y[0], bd: +y[1] }, { g } = await playGame({ ...me(+lv), ...fest }, i % 3, mul(+a[1] * 100000 + i)); (R[c] ??= []).push([g.declarer, +g.won, g.score]) } }
   fs.writeFileSync(a[2], JSON.stringify(R))
 } else {
   const R = {}; for (const f of a) for (const [c, l] of Object.entries(JSON.parse(fs.readFileSync(f)))) (R[c] ??= []).push(...l)

@@ -3,11 +3,11 @@ import * as E from './engine.js'
 import * as AI from './ai.js'
 import { opponent, partner } from './notes.js'
 import { FIG } from './talk.js'
-// o: { lv Niveau des Autopiloten, bs/bd Staerke der Gegner, wenn du allein spielst / Gegenspieler bist, seats: [null, id, id], mut; nur fuer Messungen: wild (Anteil Zufallskarten bei dir), raw }
+// o: { lv Niveau des Autopiloten, bs/bd Staerke der Gegner, wenn du allein spielst / Gegenspieler bist, seats: [null, id, id], mut; nur fuer Messungen: stufe [null, 'leicht', 'schwer'] statt bs/bd, wild (Anteil Zufallskarten bei dir), raw }
 export async function playGame(o, dealer, rnd) { // rnd: eigener Zufall fuers Geben, damit Messungen dieselben Karten vergleichen
   for (let passed = 0; ; passed++) {
     const g = E.deal((dealer + passed) % 3, rnd), ld = p => (g.fore - p + 3) % 3
-    const who = p => { const d = g.contract ? g.declarer : null, s = d === 0 ? o.bs : o.bd; return { ...opponent(!p ? o.lv : d && d !== p ? partner(s) : s, d === p, p ? FIG[o.seats[p]].mut : o.mut || 0), id: p ? o.seats[p] : undefined, lead: ld(p), bid: g.bid.value, top: [0, 1, 2].map(j => j ? g.bid.top[(p + j) % 3] : 0) } }
+    const who = p => { if (p && o.stufe) return { level: o.stufe[p], mut: FIG[o.seats[p]].mut, skill: 1, temp: 0, id: o.seats[p], lead: ld(p), bid: g.bid.value, top: [0, 1, 2].map(j => j ? g.bid.top[(p + j) % 3] : 0) }; const d = g.contract ? g.declarer : null, s = d === 0 ? o.bs : o.bd; return { ...opponent(!p ? o.lv : d && d !== p ? partner(s) : s, d === p, p ? FIG[o.seats[p]].mut : o.mut || 0), id: p ? o.seats[p] : undefined, lead: ld(p), bid: g.bid.value, top: [0, 1, 2].map(j => j ? g.bid.top[(p + j) % 3] : 0) } }
     const L = []; for (const p of [0, 1, 2]) L.push(await AI.limit(g.hands[p], who(p)))
     while (g.phase === 'bid') { const p = E.bidder(g); E.bidStep(g, E.bidValue(g) <= L[p]) }
     if (g.phase === 'passed') continue
