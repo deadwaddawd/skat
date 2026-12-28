@@ -3,7 +3,7 @@ import { p, l, el, both, augen, mund, S, S1, S2, HI, o } from './kanzlerfiguren.
 const T = 'font-family="Barlow Semi Condensed" font-weight="700" text-anchor="middle"'
 const faerb = (x, m) => Object.entries(m).reduce((a, [k, v]) => a.split(k).join(v), x)
 // Anzug, Hemd, Krawatte; Arme und Haende kommen ueber den Gegenstand
-const anzug = (c, c2, kr, x = '') => p('M158 262H244V340L201 380L158 340Z', S1, o, 6) + p('M148 304C118 320 78 322 60 346C42 374 36 450 32 546H370C366 450 360 374 342 346C324 322 284 320 254 304L201 440Z', c, o, 6)
+const anzug = (c, c2, kr, x = '') => p('M158 262H244V340L201 380L158 340Z', S1, o, 6) + p('M148 304C118 320 78 322 60 346C42 374 36 450 32 600H370C366 450 360 374 342 346C324 322 284 320 254 304L201 440Z', c, o, 6)
   + p('M160 308L148 318L190 470H212L254 318L242 308L201 368Z', '#fffdf8', o, 4.5) + kr + p('M158 298L142 312L172 360L201 344L230 360L260 312L244 298L201 336Z', '#fffdf8', o, 4.5)
   + p('M146 312L120 336L124 372L144 376L190 476L194 434ZM256 312L282 336L278 372L258 376L212 476L208 434Z', c2, o, 5) + x
 const schlips = (f, f2, lang = 0) => p(`M188 346L201 338L214 346L211 362L${lang ? '228 520L201 552L174 520' : '222 440L201 470L180 440'}L191 362Z`, f, o, 4.5) + l('M192 384L214 368M188 416L217 396M185 448L220 426', f2, 4, 'opacity=".8"')
@@ -29,8 +29,8 @@ function kopfT(m) {
 }
 const haut = { [S]: '#eeae7e', [S1]: '#d98f5c', [S2]: '#b9693f', [HI]: '#fbd3ae' }
 const fahne = `<g transform="translate(126 384)">` + p('M-12-8h24v16h-24Z', '#fffaf0', o, 3) + p('M-12-8h11v9h-11Z', '#2b4a86') + l('M2-4h8M2 0h8M-10 5h20', '#b9322c', 2) + '</g>'
-const pult = p('M84 470L108 448H294L318 470V556H84Z', '#59616e', o, 6) + p('M84 470L108 448H294L318 470Z', '#8791a0', o, 5) + el(201, 458, 66, 13, '#f4bd2f', o, 4.5) + l('M150 458h14M178 466h12M212 466h12M238 458h14M170 449h10M222 449h10', o, 5) + p('M150 456V442C150 420 174 410 201 410C228 410 252 420 252 442V456C240 468 162 468 150 456Z', '#d8231f', o, 6) + p('M162 438C164 426 176 420 188 419C180 424 175 430 174 440Z', '#ff8d80') + l('M152 444C166 454 236 454 250 444', '#8f1512', 3.4)
-  + `<rect x="106" y="488" width="190" height="44" rx="6" fill="#17161c" stroke="${o}" stroke-width="4"/><text x="201" y="520" font-size="29" fill="#ffd94a" ${T} textLength="166" lengthAdjust="spacingAndGlyphs">MEIN KNOPF</text>` + [[95, 484], [307, 484], [95, 536], [307, 536]].map(q => el(q[0], q[1], 3.6, 3.6, '#2f353f')).join('')
+const pult = p('M84 470L108 448H294L318 470V600H84Z', '#59616e', o, 6) + p('M84 470L108 448H294L318 470Z', '#8791a0', o, 5) + el(201, 458, 66, 13, '#f4bd2f', o, 4.5) + l('M150 458h14M178 466h12M212 466h12M238 458h14M170 449h10M222 449h10', o, 5) + p('M150 456V442C150 420 174 410 201 410C228 410 252 420 252 442V456C240 468 162 468 150 456Z', '#d8231f', o, 6) + p('M162 438C164 426 176 420 188 419C180 424 175 430 174 440Z', '#ff8d80') + l('M152 444C166 454 236 454 250 444', '#8f1512', 3.4)
+  + `<rect x="106" y="476" width="190" height="38" rx="6" fill="#17161c" stroke="${o}" stroke-width="4"/><text x="201" y="504" font-size="27" fill="#ffd94a" ${T} textLength="166" lengthAdjust="spacingAndGlyphs">MEIN KNOPF</text>` + [[95, 480], [307, 480]].map(q => el(q[0], q[1], 3.6, 3.6, '#2f353f')).join('')
 // ---------- Spritze ----------
 function kopfP(m) {
   const B = '#b39a78', B1 = '#80694c', B2 = '#cbb797'
@@ -45,7 +45,7 @@ function kopfP(m) {
   + p('M120 172C104 134 110 84 138 58C164 36 238 36 264 58C292 84 298 134 282 172L275 156C279 132 274 112 264 98C250 78 228 70 208 72C186 66 158 76 140 96C129 112 124 132 127 156Z', B, o, 5)
   + both(p('M121 160C111 130 115 98 129 78C124 104 122 128 126 154Z', '#cfc4b0', null, 0, 'opacity=".95"') + l('M115 122l-1 10M119 102l-3 9M127 84l-5 8M122 126l0 9M119 144l1 9M127 106l-2 8', B1, 2.6)) + l('M144 80C166 54 212 48 250 66M160 70C184 52 220 50 244 60M178 56C198 48 224 48 240 54M152 86C170 68 194 62 212 66', B1, 2.8, 'opacity=".75"')
 }
-const flasche = p('M84 470C84 456 100 452 102 440V424H138V440C140 452 156 456 156 470V556H84Z', '#7fcf57', o, 5.5) + p('M98 408H142V428H98Z', '#3a3f4d', o, 5) + p('M96 484H144V540H96Z', '#fffaf0', o, 4) + p('M104 506C104 494 136 494 136 506C136 514 132 516 130 518V526H110V518C108 516 104 514 104 506Z', '#24232b') + el(113, 508, 4.4, 5, '#fffaf0') + el(127, 508, 4.4, 5, '#fffaf0') + l('M116 521v5M120 521v5M124 521v5', '#fffaf0', 2) + l('M93 474C93 466 104 462 108 452', '#d3f7b9', 5)
+const flasche = p('M84 470C84 456 100 452 102 440V424H138V440C140 452 156 456 156 470V600H84Z', '#7fcf57', o, 5.5) + p('M98 408H142V428H98Z', '#3a3f4d', o, 5) + p('M96 466H144V518H96Z', '#fffaf0', o, 4) + `<g transform="translate(0 -19)">` + p('M104 506C104 494 136 494 136 506C136 514 132 516 130 518V526H110V518C108 516 104 514 104 506Z', '#24232b') + el(113, 508, 4.4, 5, '#fffaf0') + el(127, 508, 4.4, 5, '#fffaf0') + l('M116 521v5M120 521v5M124 521v5', '#fffaf0', 2) + '</g>' + l('M93 474C93 466 104 462 108 452', '#d3f7b9', 5)
 // ---------- Honigbaer ----------
 function kopfX(m) {
   const B = '#23222b', B1 = '#4d4c5c'
@@ -65,7 +65,7 @@ const GB = '#e9b04a', GB1 = '#c0842c', GB2 = '#f8d58c'
 const teddy = `<g transform="translate(201 470) scale(1.12)">` + ohren(-36, -78) + p('M-56 30C-58-6-34-20 0-20C34-20 58-6 56 30C54 64 34 92 0 92C-34 92-54 64-56 30Z', GB, o, 5) + el(0, 36, 32, 34, GB2) + l('M0 6V66', GB1, 2.6, 'stroke-dasharray="5 5"')
   + p('M-52-46C-52-80-28-94 0-94C28-94 52-80 52-46C52-18 28-6 0-6C-28-6-52-18-52-46Z', GB, o, 5) + l('M0-92V-62', GB1, 2.6, 'stroke-dasharray="5 5"') + el(0, -28, 25, 18, GB2) + el(-20, -52, 5.5, 5.5, '#24232b') + el(20, -52, 5.5, 5.5, '#24232b') + el(-18, -54, 1.8, 1.8, '#fff') + el(22, -54, 1.8, 1.8, '#fff') + el(0, -37, 9, 6, '#4a2c1a') + l('M0-31V-25M-12-25Q-6-17 0-25Q6-17 12-25', o, 3.2)
   + p('M-40-10C-20 4 20 4 40-10L42 2C20 16-20 16-42 2Z', '#3f8f7a', o, 4) + p('M18 6L34 2L40 34L22 36Z', '#3f8f7a', o, 4) + '</g>'
-const glas = `<g transform="translate(201 520)">` + p('M-30-24H30C40-14 40 24 34 40H-34C-40 24-40-14-30-24Z', '#f4bd2f', o, 5) + p('M-34-38H34V-22H-34Z', '#a4572a', o, 4.5) + `<rect x="-27" y="-12" width="54" height="24" rx="3" fill="#fffaf0" stroke="${o}" stroke-width="3"/><text y="7" font-size="19" fill="#8c2f2a" ${T}>HONIG</text></g>`
+const glas = `<g transform="translate(201 494)">` + p('M-30-24H30C40-14 40 24 34 40H-34C-40 24-40-14-30-24Z', '#f4bd2f', o, 5) + p('M-34-38H34V-22H-34Z', '#a4572a', o, 4.5) + `<rect x="-27" y="-12" width="54" height="24" rx="3" fill="#fffaf0" stroke="${o}" stroke-width="3"/><text y="7" font-size="19" fill="#8c2f2a" ${T}>HONIG</text></g>`
 function ohren(x, y) { return [x, -x].map(q => el(q, y - 4, 17, 17, '#e9b04a', o, 5) + el(q, y - 3, 8, 8, '#c0842c')).join('') }
 const griffL = p('M66 440C66 426 80 420 98 422L128 426C138 428 138 440 129 442C138 446 136 457 127 457C134 462 130 471 122 470C126 476 121 483 114 481L80 478C68 474 64 458 66 440Z', S, o, 4.5) + l('M129 442L106 440M127 457L104 455M122 470L102 468', o, 3.2)
 // ---------- Arme und Haende ----------
@@ -83,5 +83,5 @@ const donny = m => faerb(anzug('#26407c', '#3b5aa3', schlips('#d8312b', '#f07a6b
 const wladi = m => anzug('#23262f', '#3a3f4d', schlips('#7c2338', '#c06a7c')) + flasche + `<g transform="translate(-18 -18) scale(1.09)">${kopfP(m)}</g>` + spritze + rechts(arm1('#23262f', '#14161c', '#5a6070') + faust)
 const xi = m => faerb(anzug('#262c47', '#3c4569', schlips('#8d3f74', '#cf8ab8')) + teddy + arm1('#262c47', '#151a2d', '#5f6a98') + rechts(arm1('#262c47', '#151a2d', '#5f6a98')) + both(`<g transform="translate(14 0)">${griffL}</g>`) + glas + `<g transform="translate(-36.2 -14) scale(1.18 1.1)">${kopfX(m)}</g>` + biene(330, 356, -14), hautX)
 // In das Feld von 200 x 200, etwas kleiner als die Stammfiguren, damit die Gegenstaende ganz zu sehen sind
-const feld = f => m => `<g transform="translate(25.6 2) scale(.37)">${f(m)}</g>`
+const feld = f => m => `<g transform="translate(30.6 3) scale(.345)">${f(m)}</g>`
 export const praesidenten = [['Donny', feld(donny)], ['Wladi', feld(wladi)], ['Großer Xi', feld(xi)]]
