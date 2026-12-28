@@ -2,15 +2,17 @@
 import * as nachtzug from './looks/nachtzug.js'
 import * as gartenlaube from './looks/gartenlaube.js'
 import * as waldlichtung from './looks/waldlichtung.js'
+import * as kanzlerrunde from './looks/kanzlerrunde.js'
 import { teile } from './looks/teile.js'
 import { useLook } from './art.js'
 import { FIG, setTone } from './talk.js'
-const PACKS = { nachtzug, gartenlaube, waldlichtung }
+const PACKS = { nachtzug, gartenlaube, waldlichtung, kanzlerrunde }
 export const LOOKS = [['wirtshaus', 'Wirtshaus', 'Mia, Otto und Lena'], ...Object.entries(PACKS).map(([k, p]) => [k, p.name, ['mia', 'otto', 'lena'].map(f => p.leute[f][0]).join(', ').replace(/, ([^,]*)$/, ' und $1')])]
 const NAMES = { mia: 'Mia', otto: 'Otto', lena: 'Lena' }, EXTRA = {
   nachtzug: { hand: '#e2a07a', dunkel: '#54192a', tafel: '#14213c', rahmen: '#d9ab4e' },
   gartenlaube: { hand: '#edb394', dunkel: '#2f5f49', tafel: '#2f5a46', rahmen: '#c98f56' },
-  waldlichtung: { hand: '#4c4a53', dunkel: '#3d2c30', tafel: '#2c2748', rahmen: '#7d5236' }
+  waldlichtung: { hand: '#4c4a53', dunkel: '#3d2c30', tafel: '#2c2748', rahmen: '#7d5236' },
+  kanzlerrunde: { hand: '#f2c6a6', dunkel: '#24483d', tafel: '#22332d', rahmen: '#a06a3a' }
 }
 const uri = s => `url("data:image/svg+xml,${encodeURIComponent(s)}")`, parts = {}
 let now = 'wirtshaus'

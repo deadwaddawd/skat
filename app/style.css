@@ -8,6 +8,7 @@
 @font-face{font-family:"Chewy";src:url(fonts/chewy-latin-400-normal.woff2)}
 @font-face{font-family:"Patrick Hand";src:url(fonts/patrick-hand-latin-400-normal.woff2)}
 @font-face{font-family:"Grenze Gotisch";src:url(fonts/grenze-gotisch-latin-700-normal.woff2)}
+@font-face{font-family:"Alfa Slab One";src:url(fonts/alfa-slab-one-latin-400-normal.woff2)}
 @font-face{font-family:"Caveat Brush";src:url(fonts/caveat-brush-latin-400-normal.woff2)}
 :root{color-scheme:light;--ft:"Rozha One",serif;--fh:"Gochi Hand",cursive;--sel:#28604d;--dk:#28604d;--pap:#fbf0d6;--bd:#2b3432;--bdr:#8a5533;--sw:#1f2529;--rt:#c42b27;--t:#28604d;--t2:#1a4437;--w:#8a5533;--a:#f0b93a;--as:#b27f17;--b:#4c2c19;--bs:#2f1a0e;--cream:#fbf3df;--ink:#33211a;--red:#a33a2e;
   --top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px);--lft:env(safe-area-inset-left,0px);--rgt:env(safe-area-inset-right,0px)}
@@ -132,7 +133,7 @@ table{border-collapse:collapse;width:100%;font:400 1.3rem/1 var(--fh);font-varia
 }
 @media (orientation:landscape) and (max-height:560px){
   #start{display:grid;grid-template-columns:46% 54%}
-  #start .room{height:100%!important}.st{align-content:center;margin:0;width:100%;max-width:none}
+  #start .room{position:sticky;top:0;align-self:start}.st{align-content:center;margin:0;width:100%;max-width:none}
 }
 .calm *,.calm{animation:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:.01s!important}}

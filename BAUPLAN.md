@@ -31,6 +31,8 @@ Nach jeder Änderung in `app/`: `node tools/release.mjs`. Das trägt neue Versio
 
 Gespeichert als `set.look`. `setLook` tauscht Figurennamen, Farbvariablen und die Zeichner in `art.js` aus; die Plätze `mia`, `otto`, `lena` und ihr Verhalten bleiben gleich. Kartenfarben kommen über die Klassen `sc ss sh sd`, damit „Vierfarbig“ überall wirkt. Ein neues Design braucht eine Datei in `looks/` mit denselben Exporten wie `nachtzug.js`, einen Eintrag in `looks.js` und Teile in `teile.js`. Einzelne SVG und PNG schreibt `node tools/grafik.mjs <ordner>`. Tests in einem Design: `LOOK=nachtzug node test/ui.mjs …`.
 
+„Kanzlerrunde“ ist Satire: `looks/kanzlerfiguren.js` enthält eigene Karikaturen (402 x 540, kein Foto), `looks/kanzlerrunde.js` Raum, Tisch und Karten. Regeln für neue Sprüche: frei erfunden, nie als echtes Zitat, gegen alle drei gleich frech, bei Käpt’n Olaf nur Gedächtnislücken und keine Behauptung einer Straftat. Der Hinweis „Satire“ steht im Designmenü und unter „Über das Spiel“. Der Adler ist ein eigenes Maskottchen, kein amtliches Wappen.
+
 ## Notizbuch (versteckt)
 
 Kein Knopf führt hin. Zum Nachsehen fünfmal schnell auf die Figuren der Startseite tippen. Löschen unter „Über das Spiel“.

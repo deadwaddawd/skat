@@ -1,9 +1,9 @@
 // Schreibt die Grafiken aller Designs als SVG und PNG. node tools/grafik.mjs <ordner>
 import { createRequire } from 'node:module'; import fs from 'node:fs'; import path from 'node:path'; import { svg, karte } from '../app/looks/basis.js'; import { teile } from '../app/looks/teile.js'
-const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'), R = path.resolve(process.argv[2]), A = path.resolve(import.meta.dirname, '../app/fonts'), FO = { Limelight: 'limelight-latin-400', Kalam: 'kalam-latin-700', Chewy: 'chewy-latin-400', 'Patrick Hand': 'patrick-hand-latin-400', 'Grenze Gotisch': 'grenze-gotisch-latin-700', 'Caveat Brush': 'caveat-brush-latin-400', 'Barlow Semi Condensed': 'barlow-semi-condensed-latin-700' }
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'), R = path.resolve(process.argv[2]), A = path.resolve(import.meta.dirname, '../app/fonts'), FO = { Limelight: 'limelight-latin-400', Kalam: 'kalam-latin-700', Chewy: 'chewy-latin-400', 'Patrick Hand': 'patrick-hand-latin-400', 'Grenze Gotisch': 'grenze-gotisch-latin-700', 'Caveat Brush': 'caveat-brush-latin-400',  'Alfa Slab One': 'alfa-slab-one-latin-400', 'Barlow Semi Condensed': 'barlow-semi-condensed-latin-700' }
 const face = n => `@font-face{font-family:"${n}";src:url(data:font/woff2;base64,${fs.readFileSync(`${A}/${FO[n]}-normal.woff2`).toString('base64')})}`
 const N = { mia: 'platz1', otto: 'platz2', lena: 'platz3' }, W = { A: 'ass', 10: '10', K: 'koenig', D: 'dame', B: 'bube' }, K = { c: 'kreuz', s: 'pik', h: 'herz', d: 'karo' }, b = await chromium.launch()
-await Promise.all(['nachtzug', 'gartenlaube', 'waldlichtung'].map(async n => {
+await Promise.all(['nachtzug', 'gartenlaube', 'waldlichtung', 'kanzlerrunde'].map(async n => {
   const P = await import(`../app/looks/${n}.js`), out = {}, C = { ...P.farben, bild: P.bild, ass: P.ass, naht: P.naht, rand: P.rand_ }
   for (const f in P.figur) for (const m of ['ruhig', 'froh', 'denkt', 'sauer']) out[`figuren/${P.leute[f][0].toLowerCase().replace(/ /g, '-')}-${m}`] = [svg(200, 200, P.figur[f](m)), 4]
   out['figuren/maskottchen'] = [svg(200, 200, P.tier()), 4]
