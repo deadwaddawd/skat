@@ -1,4 +1,5 @@
 import { INK, svg, c, p, l, r, e, rand, id, lin, rad, pip, rueck } from './basis.js'
+import { talk, nachrichten, plenum } from './raeume.js'
 import { figur as F, kopf } from './kanzlerfiguren.js'
 const MESS = '#e0ae45', MESS2 = '#94692a', GRUEN = '#24483d', ROT = '#b9322c', NACHT = '#1f3350'
 export const name = 'Kanzlerrunde', satz = 'Berliner Hinterzimmer mit Blick auf die Kuppel'
@@ -46,6 +47,8 @@ export function szene(w, h) {
   for (let i = 0; i < w; i += 52) o += r(i + 5, py + 12, 42, h, '#6b3f22', 2) + r(i + 5, py + 12, 42, h, 'none', 2, 'stroke="#43250f" stroke-width="1.500"')
   return svg(w, h, `<defs>${d}</defs>${o}`)
 }
+// Das Hinterzimmer ist Raum 0; die anderen kommen im Lauf des Abends dran
+export const raeume = [szene, talk, nachrichten, plenum]
 export function tisch(w, h) {
   const g = id(), n = Math.max(4, Math.round(w / 95)), pw = w / n, q = rand(11); let o = r(0, 0, w, h, '#83502d')
   for (let i = 0; i < n; i++) { o += r(i * pw, 0, pw, h, ['#8a5530', '#7d4b29', '#85522e', '#79482a'][i % 4]) + r(i * pw - .8, 0, 1.6, h, '#4f2c14')

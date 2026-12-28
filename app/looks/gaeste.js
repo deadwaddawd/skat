@@ -1,4 +1,5 @@
-// Drei weitere Mitspieler je Design fuer grosse Pokerrunden. Alle frei erfunden, 200 x 200 wie die Stammfiguren
+// Drei weitere Mitspieler je Design fuer grosse Pokerrunden. Frei erfunden bis auf die Satire in gipfel.js, 200 x 200 wie die Stammfiguren
+import { praesidenten } from './gipfel.js'
 import { INK, c, p, l, r, e, face, mouth, head, cheeks } from './basis.js'
 const nase = (k, y = 101) => l(`M99 ${y}q-5 9 2 10`, k), rumpf = (k, w = 0) => p(`M${30 - w} 200q2-46 ${50 + w}-54h40q${48 + w} 8 ${50 + w} 54Z`, k)
 const kragen = (k, h) => p('M80 144l20 26 20-26v-6H80Z', h) + p('M80 142l-12 8 24 34 8-14ZM120 142l12 8-24 34-8-14Z', k)
@@ -52,22 +53,11 @@ const igor = m => p(`M100 200H24${[...Array(15)].map((_, i) => { const a = Math.
   + l('M46 74l10 10M66 48l7 13M100 38v14M134 48l-7 13M154 74l-10 10M34 108l14 4M166 108l-14 4', '#8a6a52', 4) + p('M44 200q4-36 40-44h32q36 8 40 44Z', '#a8552f') + p('M84 154l16 20 16-20 6 46H78Z', '#f0dfc0')
   + c(58, 84, 10, '#c79a72') + c(142, 84, 10, '#c79a72') + p('M56 108q0-40 26-38q10 0 18 10q8-10 18-10q26-2 26 38q-2 40-44 48q-42-8-44-48Z', '#e6c49c') + cheeks('#dd8a62', 122) + face(m, { y: 101, brow: '#5a4336', bw: 5 }) + e(100, 119, 10, 8, INK) + c(97, 116, 2.4, '#fff') + mouth(m, 136)
 
-// ---------- Kanzlerrunde: erfundene Leute aus dem Hinterzimmer, etwas kraeftiger gezeichnet ----------
-const rand = k => `<g stroke="${INK}" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${k}</g>`
-const ilse = m => rand(c(100, 26, 20, '#8a4a2e') + p('M54 106q-8-70 46-70t46 70q-2 12-10 14H64q-8-2-10-14Z', '#8a4a2e') + rumpf('#24483d', 2) + p('M72 152q28 20 56 0l6 48H66Z', '#f6efe0')) + l('M84 172h32M84 182h32', '#c9bda4', 2.5)
-  + rand(head('#f0c19c', '#cf946e', 40)) + head('#f0c19c', '#cf946e', 40) + p('M60 94q-2-46 40-48t40 48q-12-24-28-30q-28 18-52 30Z', '#9c5736') + l('M108 52q-16 20-40 30', '#6f3820', 2.5)
-  + cheeks('#dd7a62', 115) + face(m, { y: 97, brow: '#6f3820', bw: 4.5, iris: '#6a7f4c' }) + nase('#bf825c') + mouth(m, 123, '#a82c34') + l('M88 140q12 5 24 0', '#cf946e', 2.5) + `<g class="ohr">${c(59, 113, 5, '#e0ae45')}${c(141, 113, 5, '#e0ae45')}</g>` + p('M134 60l22-20 5 5-20 22Z', '#e0ae45') + p('M156 40l8-4-3 9Z', INK)
-const filz = m => rand(rumpf('#4b5060', 6) + p('M82 142l18 22 18-22v58H82Z', '#f6f2ea') + p('M94 160h12l5 40H89Z', '#b9322c') + p('M80 142l-16 8 26 50h8ZM120 142l16 8-26 50h-8Z', '#3b3f4d')) + p('M140 172h20v9h-20Z', '#e0ae45') + l('M144 172v-5M150 172v-7M156 172v-5', '#7fa36a', 4)
-  + rand(head('#efc3a4', '#cd9674', 41)) + head('#efc3a4', '#cd9674', 41) + p('M58 96q-6-34 10-44q32-22 64 0q16 10 10 44q-2-20-12-30q-30-8-60 0q-10 10-12 30Z', '#3c3431') + l('M70 58q28-20 60-2M68 66q30-14 64 0', '#6b5f59', 2.5)
-  + cheeks('#d98468', 116) + face(m, { y: 98, brow: '#3c3431', bw: 5 }) + `<g class="brille" fill="#ffffff22" stroke="#e0ae45" stroke-width="3">${r(64, 86, 31, 22, '#ffffff22', 8)}${r(105, 86, 31, 22, '#ffffff22', 8)}<path d="M95 95q5-4 10 0"/></g>` + p('M100 100q-9 13-5 17q5 4 10 0q4-4-5-17Z', '#cd9674') + mouth(m, 127) + l('M88 143q12 6 24 0', '#cd9674', 3)
-const reporterin = m => rand(p('M50 104q-6-66 50-66t50 66l4 32q-14 10-28 2H74q-14 8-28-2Z', '#2a2326') + rumpf('#c08a3a', 2) + p('M80 142l20 24 20-24v58H80Z', '#f4ead8') + p('M80 142l-14 8 24 40 10-16ZM120 142l14 8-24 40-10-16Z', '#94692a'))
-  + rand(head('#a9714a', '#855234', 38)) + head('#a9714a', '#855234', 38) + p('M60 100q-4-50 40-52t40 52q-6-26-14-32H74q-8 6-14 32Z', '#2a2326') + l('M78 54q18-9 40-2', '#574a4e', 3)
-  + cheeks('#b8543a', 114) + face(m, { y: 97, brow: '#2a2326', bw: 4, lash: 1, iris: '#7a5230' }) + nase('#7d4a2d') + mouth(m, 122, '#8f2430') + `<g>${p('M146 200l-8-44 14-3 8 47Z', INK)}${r(131, 126, 24, 30, '#5a5f66', 11, `stroke="${INK}" stroke-width="3" transform="rotate(-10 143 141)"`)}${l('M134 138l20-4M136 147l20-4', '#9aa1a8', 2)}</g>`
 
 export const GAESTE = {
   wirtshaus: [['Greta', greta], ['Ben', ben], ['Vroni', vroni]],
   nachtzug: [['Emile', emile], ['Kasimir', kasimir], ['Amelie', amelie]],
   gartenlaube: [['Hilde', hilde], ['Kemal', kemal], ['Juri', juri]],
   waldlichtung: [['Lotte', lotte], ['Quentin', quentin], ['Igor', igor]],
-  kanzlerrunde: [['Ilse', ilse], ['Dr. Filz', filz], ['Reporterin', reporterin]]
+  kanzlerrunde: praesidenten
 }

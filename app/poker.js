@@ -4,9 +4,9 @@ import { equity, S as SUITS, R as RANKS } from './poker/hand.js'
 import { makeBot } from './poker/bot.js'
 import * as L from './poker/stufen.js'
 import { helpText, five, say as handName } from './poker/worte.js'
-import { who, gast, wall, cardFace, cardName, SYM, label } from './art.js'
+import { who, gast, tischwand, weiter, raum, cardFace, cardName, SYM, label } from './art.js'
 import { FIG } from './talk.js'
-import { air, keepTime, flights } from './leben.js'
+import { air, keepTime, flights, wandel } from './leben.js'
 import * as sound from './sound.js'
 
 const KEY = 'stammtisch.poker', IDS = [null, 'mia', 'otto', 'lena', 'gast0', 'gast1', 'gast2'], PLACE = ['', 'Erster', 'Zweiter', 'Dritter', 'Vierter', 'Fünfter', 'Sechster', 'Siebter'], CHIPS = 1500, FOES = [3, 4, 5, 6]
@@ -45,7 +45,7 @@ function newTournament() {
 }
 function deal() {
   const t = S.t, [sb, ante] = blinds(t); if (t.warm) t.stacks = t.stacks.map(x => x < 500 ? CHIPS : x); if (t.g) do t.button = (t.button + 1) % t.stacks.length; while (!t.stacks[t.button])
-  t.before = t.stacks.slice(); t.g = E.start({ stacks: t.stacks, button: t.button, sb, ante }); t.done = false
+  weiter(3); t.before = t.stacks.slice(); t.g = E.start({ stacks: t.stacks, button: t.button, sb, ante }); t.done = false
   Object.assign(ui, blank(), { from: 0, page: ui.page }); if (t.g.turn > 0) turnTo(t.g.turn); else if (gone(ui.page)) ui.page ^= 1; ui.note = !t.warm && t.hand && t.hand % t.len === 0 && t.hand / t.len < E.LEVELS.length ? `Blinds steigen auf ${sb}/${2 * sb}` : ''; save()
 }
 // Was niemand mitgegangen ist, bekommt der Setzer zurueck; das ist kein Gewinn
@@ -200,8 +200,9 @@ export function draw() {
   // Austeilen: reihum ab links vom Geber, zwei Runden
   const deals = ui.from === 0 && !ui.show && !g.over, order = all().map(i => (g.button + 1 + i) % g.n).filter(p => g.dealt[p]), late = (p, j) => `--d:${j * order.length + order.indexOf(p)}`
   const d = q.sx[1] - q.sx[0], at = p => q.sx[0] + (p - 1) * d
-  part('pscene', wall(W, q.sceneH) + `<div class="box" style="left:0;top:0;width:${W}px;height:${q.sceneH}px">${air()}</div>` + `<div class="pstrip">` + foes().map(p => `<div class="fig f-${IDS[p]} ${ui.think === p ? 'think' : ''} ${out(p) ? 'weg' : ''}" data-p="${p}" style="left:${at(p) - q.k / 2}px;top:${q.sceneH - q.k + 4}px;width:${q.k}px;height:${q.k}px">${who(IDS[p], mood(p))}</div>`).join('') + `</div><div class="rim" style="left:0;right:0;top:${q.sceneH - 5}px;height:32px"></div><div class="ppill" style="position:absolute;left:${safe.l + 10}px;top:${safe.t + 8}px">${t.warm ? `Einspielen ${t.hand + (t.done ? 0 : 1)}/${L.WARM}` : `Blinds ${g.sb}/${g.bb}${g.ante ? ` + ${g.ante}` : ''}`}</div><button class="menu" data-do="menu" aria-label="Menü" style="right:${safe.r + 10}px;top:${safe.t + 8}px"><i></i><i></i><i></i></button>`)
+  part('pscene', tischwand(W, q.sceneH) + `<div class="box" style="left:0;top:0;width:${W}px;height:${q.sceneH}px">${air()}</div>` + `<div class="pstrip">` + foes().map(p => `<div class="fig f-${IDS[p]} ${ui.think === p ? 'think' : ''} ${out(p) ? 'weg' : ''}" data-p="${p}" style="left:${at(p) - q.k / 2}px;top:${q.sceneH - q.k + 4}px;width:${q.k}px;height:${q.k}px">${who(IDS[p], mood(p))}</div>`).join('') + `</div><div class="rim" style="left:0;right:0;top:${q.sceneH - 5}px;height:32px"></div><div class="ppill" style="position:absolute;left:${safe.l + 10}px;top:${safe.t + 8}px">${t.warm ? `Einspielen ${t.hand + (t.done ? 0 : 1)}/${L.WARM}` : `Blinds ${g.sb}/${g.bb}${g.ante ? ` + ${g.ante}` : ''}`}</div><button class="menu" data-do="menu" aria-label="Menü" style="right:${safe.r + 10}px;top:${safe.t + 8}px"><i></i><i></i><i></i></button>`)
   const dealer = p => g.button === p ? '<b class="geber" title="Geber">G</b>' : ''
+  wandel($('#pscene'), raum(), C.calm())
   part('pseats', '<div class="pstrip">' + foes().map(p => {
     const show = ui.open && !g.folded[p] && g.hole[p], hit = ui.res?.win.includes(p), w = (show ? (land ? 28 : 44) : 27) * u
     const cs = away(p) || g.folded[p] ? '' : show ? `<div class="pcs auf">${g.hole[p].map(c => card(c, w, ui.res && hit && ui.res.cards.length ? (ui.res.cards.includes(c) ? 'hell' : 'matt') : '')).join('')}</div>` : g.over && ui.res && !g.shown ? '' : `<div class="pcs zu">${[0, 1].map(j => card(null, w, deals ? 'gibt' : '', deals ? late(p, j) : '')).join('')}</div>`

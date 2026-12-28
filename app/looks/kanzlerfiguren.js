@@ -112,3 +112,4 @@ const figurB = m => (p('M160 262H242V340L201 380L160 340Z', S1, o, 6) + p('M170 
 const feld = f => m => `<g transform="translate(19.6 -2) scale(.4)">${f(m)}</g>`
 export const figur = { mia: feld(figurA), otto: feld(figurB), lena: feld(figurC) }
 export const kopf = () => head({ o, m: 'ruhig' })
+export { p, l, el, both, augen, mund, S, S1, S2, HI, o }

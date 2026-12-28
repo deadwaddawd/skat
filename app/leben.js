@@ -20,3 +20,12 @@ export function flights(root) {
   const go = (sel, to) => { const t = root.querySelector(to), l = root.querySelectorAll(sel); if (!t || !l.length) return; const [a, b] = mid(t), at = [...l].map(mid); l.forEach((e, i) => { e.dataset.f = 1; e.style.setProperty('--dx', (a - at[i][0]).toFixed(0) + 'px'); e.style.setProperty('--dy', (b - at[i][1]).toFixed(0) + 'px') }) }
   go('.gibt:not([data-f])', '.geber'); go('.zum:not([data-f])', '.ptopf')
 }
+// Raumwechsel: Nach dem Zeichnen liegt die alte Wand noch kurz ueber der neuen und blendet aus, auch wenn dazwischen neu gezeichnet wird
+export function wandel(el, n, still) {
+  const jetzt = performance.now(), da = [...el.querySelectorAll('.wall:not(.geht)')]
+  if (el._raum !== undefined && el._raum !== n && !still && el._wand?.length === da.length) el._alt = { w: el._wand, t: jetzt }
+  el._raum = n; el._wand = da; const a = el._alt; if (!a) return
+  if (jetzt - a.t > 1100 || a.w.length !== da.length) { a.w.forEach(x => x.remove()); el._alt = null; return }
+  a.w.forEach((x, i) => { if (x.previousElementSibling === da[i]) return; x.classList.add('geht'); x.style.animationDelay = `${a.t - jetzt}ms`; da[i].after(x) })
+  clearTimeout(el._weg); el._weg = setTimeout(() => { a.w.forEach(x => x.remove()); if (el._alt === a) el._alt = null }, 1150 - (jetzt - a.t))
+}

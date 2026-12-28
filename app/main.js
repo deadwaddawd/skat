@@ -1,9 +1,9 @@
 // Ablauf, Anzeige und Bedienung. Regeln stehen in engine.js, Bot-Entscheidungen in ai.js (laufen im Worker).
 import * as E from './engine.js'
-import { who, beer, cup, fingers, cardFace, cardName, label, SYM, SUITNAME, suitIcon, wall, sign } from './art.js'
+import { who, beer, cup, fingers, cardFace, cardName, label, SYM, SUITNAME, suitIcon, wall, tischwand, weiter, raum, sign } from './art.js'
 import { FIG, line, bidWord } from './talk.js'
 import { WORDS } from './words.js'
-import { poke, air, keepTime } from './leben.js'
+import { poke, air, keepTime, wandel } from './leben.js'
 import * as sound from './sound.js'
 import { run as lauf, startRun, stopRun } from './testlauf.js'
 import { decode, summary } from './sim.js'
@@ -69,7 +69,7 @@ function newMatch() {
 function nextGame(again) {
   const m = M(); let force = false
   if (!again) {
-    m.n++; m.dealer = (m.dealer + 1) % 3; m.isBock = m.bock > 0
+    weiter(4); m.n++; m.dealer = (m.dealer + 1) % 3; m.isBock = m.bock > 0
     if (m.isBock) { m.bock--; if (!m.bock && m.rules?.ramsch === 2) m.rr = 3 } else if (m.rr > 0) { m.rr--; force = true }
   }
   m.g = E.deal(m.dealer); m.g.bock = !!m.isBock; if (force) E.ramsch(m.g)
@@ -364,14 +364,14 @@ function scene() {
   const thing = (id, x, y, s) => `<div class="thing" style="${px({ left: x, top: y - s * 1.2, width: s })}">${id === 'mia' ? cup() : beer()}</div>`, drum = (id, x, y, s) => id === 'otto' ? `<div class="drum" style="${px({ left: x, top: y, width: s })}">${fingers()}</div>` : ''
   let s
   if (land) {
-    const box = (p, x) => { const w = R.side, k = Math.min(w, h - 16); return `<div class="box" style="${px({ left: x, top: 0, width: w, height: h })}">${wall(w, h)}${air()}${fig(m.seats[p], (w - k) / 2, h - k - 4, k, cls(p), mood(p))}</div><div class="rim" style="${px({ left: x, top: h - 8, width: w, height: 32 })}"></div>` + thing(m.seats[p], p === 1 ? x + w - k * .27 : x + 4, h - 3, k * .22) + drum(m.seats[p], x + w * (p === 1 ? .04 : .68), h - 14, k * .24) }
+    const box = (p, x) => { const w = R.side, k = Math.min(w, h - 16); return `<div class="box" style="${px({ left: x, top: 0, width: w, height: h })}">${tischwand(w, h)}${air()}${fig(m.seats[p], (w - k) / 2, h - k - 4, k, cls(p), mood(p))}</div><div class="rim" style="${px({ left: x, top: h - 8, width: w, height: 32 })}"></div>` + thing(m.seats[p], p === 1 ? x + w - k * .27 : x + 4, h - 3, k * .22) + drum(m.seats[p], x + w * (p === 1 ? .04 : .68), h - 14, k * .24) }
     s = box(1, safe.l) + box(2, W - safe.r - R.side) + tag(1) + tag(2)
   } else {
     const k = Math.min(W * .33, h - safe.t - 6, 190), kk = k * .74
-    s = wall(W, h) + `<div class="box" style="${px({ left: 0, top: 0, width: W, height: h })}">${air()}</div>` + fig(kb, W / 2 - kk / 2, h - kk + 4, kk, '', 'ruhig') + fig(m.seats[1], W * .17 - k / 2, h - k + 5, k, cls(1), mood(1)) + fig(m.seats[2], W * .83 - k / 2, h - k + 5, k, cls(2), mood(2))
+    s = tischwand(W, h) + `<div class="box" style="${px({ left: 0, top: 0, width: W, height: h })}">${air()}</div>` + fig(kb, W / 2 - kk / 2, h - kk + 4, kk, '', 'ruhig') + fig(m.seats[1], W * .17 - k / 2, h - k + 5, k, cls(1), mood(1)) + fig(m.seats[2], W * .83 - k / 2, h - k + 5, k, cls(2), mood(2))
     s += `<div class="rim" style="left:0;right:0;top:${h - 5}px;height:32px"></div>` + thing(m.seats[1], W * .325, h, k * .2) + thing(m.seats[2], W * .63, h, k * .2) + [1, 2].map(p => drum(m.seats[p], p === 1 ? 3 : W - k * .24 - 3, h - 13, k * .24)).join('') + tag(1) + tag(2) + `<div class="pl quiet" style="left:50%;top:${h}px">${FIG[kb].name} schaut zu</div>`
   }
-  const html = s + slate + menu; if (html !== HEAD.html) { $('#scene').innerHTML = HEAD.html = html; keepTime($('#scene')) }
+  const html = s + slate + menu; if (html !== HEAD.html) { $('#scene').innerHTML = HEAD.html = html; keepTime($('#scene')) } wandel($('#scene'), raum(), still())
 }
 function bubbles() {
   if (ui.view !== 'table') { $('#bubbles').innerHTML = ''; return }
@@ -710,7 +710,7 @@ brain.onchange = () => {
 }
 
 Object.assign(SHEETS, P.SHEETS)
-P.init({ L: () => L, view: () => ui.view, pace, draw: () => draw(), sheet: k => { if (ui.view === 'start' && k !== 'poker' && ui.sheet === 'poker') ui.back = k === 'pquit' ? null : 'poker'; ui.sheet = k }, enter: () => { enter(); ui.sheet = null; ui.view = 'poker' } })
+P.init({ L: () => L, calm: still, view: () => ui.view, pace, draw: () => draw(), sheet: k => { if (ui.view === 'start' && k !== 'poker' && ui.sheet === 'poker') ui.back = k === 'pquit' ? null : 'poker'; ui.sheet = k }, enter: () => { enter(); ui.sheet = null; ui.view = 'poker' } })
 function boot(hot) {
   restore(hot?.S || load()); setLook(S.set.look); loadLog(); sound.setSound(S.set)
   if (M()?.lim && !Array.isArray(M().lim)) M().lim = null

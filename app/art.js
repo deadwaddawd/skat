@@ -87,9 +87,14 @@ export function cardFace(c) {
   return `<svg viewBox="0 0 100 142">${b}</svg>`
 }
 let n = 0
-export const wall = (w, h, P = Q) => P ? room(w, h, P) : keep(`w ${w} ${h}`, () => room(w, h))
-function room(w, h, P) {
-  if (P) return keep(`${P.name} ${w} ${h}`, () => P.szene(w, h).replace('<svg ', '<svg class="wall" aria-hidden="true" '))
+// Manche Designs haben mehrere Raeume. RUNDE zaehlt alle Haende auf dem Geraet: Skat 4, Poker 3 Schritte, nach 12 Schritten kommt der naechste Raum
+const RKEY = 'stammtisch.raum'; let runde = 0; try { runde = +localStorage.getItem(RKEY) || 0 } catch (e) { /* dann von vorn */ }
+export const raum = () => Q?.raeume ? Math.floor(runde / 12) % Q.raeume.length : 0
+export const weiter = n => { runde = (runde + n) % 4800; try { localStorage.setItem(RKEY, runde) } catch (e) { /* dann nur bis zum Schliessen */ } }
+export const tischwand = (w, h) => wall(w, h, Q, raum())
+export const wall = (w, h, P = Q, i = 0) => P ? room(w, h, P, i) : keep(`w ${w} ${h}`, () => room(w, h))
+function room(w, h, P, i = 0) {
+  if (P) return keep(`${P.name} ${i} ${w} ${h}`, () => (P.raeume?.[i] || P.szene)(w, h).replace('<svg ', '<svg class="wall" aria-hidden="true" '))
   const lamps = w > 300 ? [w * .32, w * .68] : [w * .5]
   const id = 'g' + n++; let g = `<rect width="${w}" height="${h}" fill="#7d4f36"/>`
   for (let i = 0; i < w; i += 34) g += `<rect x="${i}" width="17" height="${h}" fill="#875840"/><path d="M${i + 8.5} ${h * .2}l4 6-4 6-4-6ZM${i + 25.5} ${h * .45}l4 6-4 6-4-6Z" fill="#a06d4c"/>`
