@@ -10,8 +10,8 @@ await Promise.all([...mass.flatMap(([w, h, n]) => [0, 1, 2, 3].map(async i => {
   const p = await open(w, h, i * 12); await p.click('[data-do=poker]'); for (let i = 3; i < 6; i++) await p.click('[data-pfoes]'); await p.click('[data-do=pnew]'); if (await p.$('#sheet [data-do=pstart]')) await p.click('#sheet [data-do=pstart]'); await p.waitForTimeout(1500)
   bad(`Poker ${n} Raum ${i} ist ${await welcher(p, '#pscene')}`, await welcher(p, '#pscene') === i); if (i % 2) await p.click('#pkopf [data-page="1"]').catch(() => {}); await p.waitForTimeout(600); await p.screenshot({ path: `${out}/poker-${n}-${i}.png` }); await p.context().close()
 })), ...mass.map(async ([w, h, n], j) => { // Skat: der Start zaehlt 4 Schritte
-  const p = await open(w, h, j ? 8 : 20); await p.click('[data-do=new]'); await p.waitForTimeout(2500); bad('Skat ' + n, await welcher(p, '#scene') === (j ? 1 : 2) && await zahl(p) === (j ? 12 : 24)); await p.screenshot({ path: `${out}/skat-${n}.png` })
-  await p.reload(); await p.waitForTimeout(400); await p.click('[data-do=resume]'); await p.waitForTimeout(500); bad('Raum nach Neuladen ' + n, await welcher(p, '#scene') === (j ? 1 : 2) && await zahl(p) === (j ? 12 : 24)); await p.context().close()
+  const p = await open(w, h, j ? 8 : 20); await p.click('[data-do=new]'); await p.waitForSelector('#scene .wall', { timeout: 20000 }); await p.waitForTimeout(2000); bad('Skat ' + n, await welcher(p, '#scene') === (j ? 1 : 2) && await zahl(p) === (j ? 12 : 24)); await p.screenshot({ path: `${out}/skat-${n}.png` })
+  await p.reload(); await p.waitForTimeout(400); await p.click('[data-do=resume]'); await p.waitForSelector('#scene .wall', { timeout: 20000 }); await p.waitForTimeout(500); bad('Raum nach Neuladen ' + n, await welcher(p, '#scene') === (j ? 1 : 2) && await zahl(p) === (j ? 12 : 24)); await p.context().close()
 })])
 // Wechsel mitten im Turnier: alte Wand blendet aus und verschwindet wieder
 { const p = await open(390, 797, 6); await p.click('[data-do=poker]'); await p.click('[data-do=pnew]'); if (await p.$('#sheet [data-do=pstart]')) await p.click('#sheet [data-do=pstart]'); let geht = 0; const t0 = Date.now()

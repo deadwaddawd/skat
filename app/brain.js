@@ -26,9 +26,14 @@ export function ask(fn, ...args) {
     wait.set(++id, { yes, no, again }); worker.postMessage({ id, fn, args })
   })
 }
+// Legt die Modelle fuers Offline-Spielen ab, ohne sie zu rechnen: wer nur Poker spielt, braucht sie nicht im Speicher
+export async function vorrat(namen) {
+  if (!navigator.serviceWorker?.controller) return
+  for (const n of namen) { if (brain.state !== 'idle' || document.visibilityState !== 'visible') return; const u = new URL(`models/${n}.txt`, import.meta.url); if (!await caches.match(u)) await (await fetch(u)).arrayBuffer() }
+}
 let loading
 export function loadBrain() {
   if (brain.state === 'ready' || brain.state === 'loading') return loading
-  set('loading', 0)
+  brain.seit = performance.now(); set('loading', 0)
   return loading = ask('load').then(() => set('ready', 1), () => set('failed'))
 }

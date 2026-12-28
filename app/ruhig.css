@@ -137,3 +137,4 @@ button:focus-visible{outline:2.5px solid var(--a);outline-offset:2px}
 @media (max-width:360px){.altd{grid-template-columns:1fr 1fr}}
 #poker[data-land="1"] .own span{max-width:11.4rem;white-space:normal;text-align:center;text-wrap:balance}
 .seg [data-plvt]{flex:1 1 auto;padding:2px 4px}
+#start.ein .st>*{animation:da .3s backwards ease-out!important;animation-delay:0s!important}@keyframes da{from{opacity:0}}

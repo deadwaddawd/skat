@@ -52,12 +52,13 @@ function newTournament() {
   const warm = needWarm(), n = (warm ? Math.max(3, S.set.foes) : blitz() ? 2 : S.set.foes) + 1, chips = warm ? CHIPS : startChips(); if (warm) S.skill = L.warmSkill()
   // Die Namen gelten fuers ganze Turnier. Nach dem Einspielen bleiben dieselben Leute sitzen
   const leute = [...(S.t?.warm && S.t.over ? S.t.namen : []), ...S.namen.filter(x => !(S.t?.warm && S.t.over && S.t.namen.includes(x)))].slice(0, n - 1); S.namen = namen(6, S.namen)
-  S.t = { id: Date.now(), namen: leute, start: chips, low: chips, warm, level: S.set.level, len: S.set.len, x: warm ? L.WARM_X : L.weak(S.set.level, S.skill), stacks: Array(n).fill(chips), button: Math.random() * n | 0, hand: 0, rank: zeros(n), outAt: zeros(n), book: [], g: null, done: false, over: false }
+  S.t = { id: Date.now(), namen: leute, start: chips, low: chips, warm, level: S.set.level, len: S.set.len, x: warm ? L.WARM_X : L.weak(S.set.level, S.skill), stacks: Array(n).fill(chips), button: Math.random() * n | 0, hand: 0, form: L.freshForm(), rank: zeros(n), outAt: zeros(n), book: [], g: null, done: false, over: false }
   brain = null; Object.assign(ui, blank()); save()
 }
 function deal() {
   const t = S.t, [sb, ante] = blinds(t); if (t.warm) t.stacks = t.stacks.map(x => x < 500 ? CHIPS : x); if (t.g) do t.button = (t.button + 1) % t.stacks.length; while (!t.stacks[t.button])
   if (LV[t.neu]) { if (t.neu !== t.level) { t.level = t.neu; t.mix = true; t.x = L.weak(t.level, S.skill); brain = null } delete t.neu } // Staerke wurde im Turnier umgestellt
+  if (t.level === 'auto' && !t.warm) { t.form = L.cleanForm(t.form); t.x = L.nach(t.x, S.skill, t.form); brain = null }
   weiter(3); t.before = t.stacks.slice(); t.g = E.start({ stacks: t.stacks, button: t.button, sb, ante }); t.done = false
   Object.assign(ui, blank(), { from: 0, page: ui.page }); if (t.g.turn > 0) turnTo(t.g.turn); else if (gone(ui.page)) ui.page ^= 1; ui.note = !t.warm && t.hand && t.hand % t.len === 0 && t.hand / t.len < E.LEVELS.length ? `Blinds steigen auf ${sb}/${2 * sb}` : ''; save()
 }
@@ -146,7 +147,7 @@ function vorzug() { const g = S.t.g, v = ui.vor, l = E.legal(g, 0); return v.k =
 const vorDran = g => !g.folded[0] && !g.over && (g.turn > 0 || ui.vor) && g.stacks[0] > 0 && (!g.acted[0] || g.paid[0] < g.bet) && !ui.hold && !ui.note && ui.show >= g.board.length && (ui.from || ui.show)
 function mine(a, to) {
   const g = S.t.g; if (!g || g.over || g.turn !== 0 || C.view() !== 'poker') return
-  try { L.learn(S.skill, makeBot({ ...L.JUDGE, book: S.t.book }).loss(g, 0, [a, to])); if (!S.t.warm && S.skill.n >= L.ENOUGH) S.known = true } catch (e) { console.error(e) }
+  try { const l = makeBot({ ...L.JUDGE, book: S.t.book }).loss(g, 0, [a, to]); L.learn(S.skill, l); L.learn(S.t.form = L.cleanForm(S.t.form), l); if (!S.t.warm && S.skill.n >= L.ENOUGH) S.known = true } catch (e) { console.error(e) }
   ui.raise = null; ui.sure = false; ui.vor = null; apply(0, a, to); go()
 }
 function next() { if (!S.t.done) return; if (S.t.over) return C.sheet(S.t.warm ? 'pready' : 'pend'); S.t.next = true; ui.res = null; go() }
@@ -380,7 +381,7 @@ export const SHEETS = {
   ...HIST
 }
 // Nur im laufenden Turnier; die Startseite legt die Staerke fuer das naechste fest
-const lvRow = () => { const t = S.t; return C.view() !== 'poker' || !t || t.warm || t.over ? '' : `<div><div class="lab">Stärke der Gegner${t.neu ? ', gilt ab der nächsten Hand' : ''}</div><div class="pap" style="padding:3px">${seg(Object.entries(LV), t.neu || t.level, 'plvt')}</div></div>` }
+const lvRow = () => { const t = S.t; return C.view() !== 'poker' || !t || t.warm || t.over ? '' : `<div><div class="lab">Stärke der Gegner${t.neu ? ', gilt ab der nächsten Hand' : ''}</div><div class="pap" style="padding:3px">${seg(Object.entries(LV), t.neu || t.level, 'plvt')}</div>${(t.neu || t.level) === 'auto' ? '<div class="note" style="text-align:left">Automatisch passt sich nach jeder Hand etwas an dich an.</div>' : ''}</div>` }
 export const helpRow = () => lvRow() + `<button class="row ${S.set.help ? 'on' : ''}" data-do="phelp" aria-pressed="${S.set.help}"><span>Handhilfe<small>Zeigt, was du hast, und deine Chance</small></span><i class="tg"></i></button>`
 export const over = () => C.view() === 'poker' && !!S.t?.over && !!ui.res
 export function init(ctx) { C = ctx; restore() }
