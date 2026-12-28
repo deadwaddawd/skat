@@ -7,7 +7,7 @@ export const FARBEN = {
 export const farbCss = k => { const f = FARBEN[k]; return `:root{${Object.entries(f).filter(([n]) => n !== 'name').map(([n, v]) => `--${n}:${v}`).join(';')}}` }
 
 // ---------- Namen ----------
-const NAMEN = 'Alma Anton Aylin Cem Clara Elif Ella Emil Erik Felix Finn Frieda Hanna Hugo Ida Jakob Jonas Juna Kai Leila Lene Lisa Liv Luis Marta Max Milan Mira Nele Nora Oskar Paul Rosa Samir Selma Theo Tilda Timo Tom'.split(' ')
+const NAMEN = 'Alma Arne Aylin Cem Clara Elif Ella Emil Erik Felix Finn Frieda Hanna Hugo Ida Jakob Jonas Juna Kai Leila Lene Lisa Liv Luis Marta Max Milan Mira Nele Nora Oskar Paul Rosa Samir Selma Theo Tilda Timo Tom'.split(' ')
 export function namen(n, ohne = []) { const a = NAMEN.filter(x => !ohne.includes(x)), o = []; while (o.length < n) o.push(a.splice(Math.random() * a.length | 0, 1)[0]); return o }
 export const gutNamen = (a, n) => Array.isArray(a) && a.length === n && a.every(x => typeof x === 'string' && /^[A-Za-zÄÖÜäöüß]{2,9}$/.test(x))
 

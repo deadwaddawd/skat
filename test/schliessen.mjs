@@ -1,0 +1,20 @@
+// Fenster schliessen oben rechts, auch nach dem Scrollen. node test/schliessen.mjs <breite> <hoehe> <ordner> [design]
+import { stand } from './stand.mjs'; import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'
+const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'), [w, h, out, LOOK = 'ruhig'] = [+process.argv[2], +process.argv[3], ...process.argv.slice(4)], root = new URL('../app/', import.meta.url).pathname; fs.mkdirSync(out, { recursive: true })
+const T = { js: 'text/javascript', html: 'text/html', css: 'text/css', woff2: 'font/woff2' }, srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end() } r.writeHead(200, { 'content-type': T[f.split('.').pop()] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r) }).listen(0)
+const b = await chromium.launch(), errs = [], p = await (await b.newContext({ viewport: { width: w, height: h }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage(); p.on('pageerror', e => errs.push(String(e)))
+await p.addInitScript(s => { Element.prototype.requestFullscreen = async () => {}; if (!localStorage.getItem('stammtisch.v1')) { localStorage.setItem('stammtisch.v1', s); localStorage.setItem('stammtisch.poker', JSON.stringify({ v: 1, known: true, set: { level: 'mittel', len: 20, foes: 3 }, stats: { n: 2, won: 1 } })) } }, JSON.stringify(stand(LOOK, { set: { spiel: 'poker' } })))
+await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(500)
+const druck = k => p.evaluate(k => { const e = document.createElement('button'); e.dataset.do = k; (document.querySelector('#app') || document.querySelector('#sheet').parentElement).append(e); e.click(); e.remove() }, k), weg = []
+const pruef = async (k, n) => {
+  await p.waitForTimeout(350); const m = await p.evaluate(() => { const s = document.querySelector('#sheet'), x = s.querySelector('.gx'); if (s.hidden) return null; const r = e => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom] }, o = { lang: s.scrollHeight - s.clientHeight, breit: s.scrollWidth - innerWidth, x: x && r(x), unten: [...s.querySelectorAll('.btn')].some(e => ['Zurück', 'Fertig', 'Alles klar'].includes(e.textContent)) }
+    const h = s.querySelector('h2'); if (x && h) { const g = document.createRange(); g.selectNodeContents(h); const q = g.getBoundingClientRect(), a = x.getBoundingClientRect(); o.deckt = q.right > a.left + 8 && q.bottom > a.top + 6 && q.top < a.bottom - 6 }
+    s.scrollTop = 1e5; o.x2 = x && r(x); return o }); if (!m) { errs.push(k + ' geht nicht auf'); return }
+  const da = x => x && x[0] >= 0 && x[1] >= 0 && x[2] <= w + 1 && x[3] <= h && x[2] - x[0] >= 42 && x[3] - x[1] >= 42; if (!da(m.x)) errs.push(`${k}: oben kein Schliessen ${m.x}`); if (!da(m.x2)) errs.push(`${k}: nach dem Scrollen weg ${m.x2}`); if (m.unten) errs.push(k + ': Knopf unten noch da'); if (m.deckt) errs.push(k + ': verdeckt die Ueberschrift'); if (m.breit > 1) errs.push(k + ': zu breit')
+  weg.push(`${k} ${m.lang}`); await p.screenshot({ path: `${out}/${n}-unten-${w}.png` }); await p.evaluate(() => { document.querySelector('#sheet').scrollTop = 0 }); await p.screenshot({ path: `${out}/${n}-${w}.png` })
+}
+for (const k of ['about', 'version', 'prefs', 'words', 'looks', 'symbol', 'prank', 'phow', 'pmodi', 'pstats', 'plog', 'pelo', 'stats', 'rules', 'how', 'gwahl', 'gweg']) {
+  await druck(k); await pruef(k, k); await p.evaluate(() => document.querySelector('#sheet .gx')?.click()); await p.waitForTimeout(150)
+  if (k === 'version' && !(await p.textContent('#sheet')).includes('Über das Spiel')) errs.push('version geht nicht zurueck'); for (let i = 0; i < 4 && await p.$('#sheet:not([hidden]) .gx'); i++) { await p.evaluate(() => document.querySelector('#sheet .gx').click()); await p.waitForTimeout(100) }
+}
+console.log(`${w}x${h} ${LOOK} Schliessen:`, weg.join(', '), 'Fehler', errs); await b.close(); srv.close()

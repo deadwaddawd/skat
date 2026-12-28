@@ -623,7 +623,7 @@ function pop(o) {
 }
 const SHEETS = {
   menu: () => pop([['score', 'Spielstand'], ['hilfe', 'Hilfe'], ['prefs', 'Einstellungen'], ...(S.dev.on ? [['dev', 'Testmodus']] : []), ['home', 'Startseite']]),
-  pmenu: () => pop([...(P.played() ? [['ptable', 'Hände']] : []), ['hilfe', 'Hilfe'], ['prefs', 'Einstellungen'], ['home', 'Startseite']]),
+  pmenu: () => pop([...(!ruhig() && P.kannHilfe() || []), ...(P.played() ? [['ptable', 'Hände']] : []), ['hilfe', 'Hilfe'], ['prefs', 'Einstellungen'], ['home', 'Startseite']]),
   hilfe: () => `<div class="pane dark"><h2>So geht’s</h2>${HOW}<div class="two">${btn('words', 'Begriffe')}${btn('rules', 'Hausregeln')}</div>${btn('close', 'Weiterspielen', 'm')}</div>`,
   score: () => `<div class="pane dark"><h2>Spielstand</h2>${M().rows.length ? board(36) : '<div>Noch ist kein Spiel zu Ende.</div>'}${btn('close', 'Zurück', 'm')}</div>`,
   how: () => `<div class="pane dark"><h2>So geht’s</h2>${HOW}${btn('close', 'Alles klar', 'm')}</div>`,
@@ -756,8 +756,15 @@ app.addEventListener('input', e => { if (P.input(e)) return; if (e.target.id ===
 app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'titel') return e.target.blur(); if (e.key === 'Enter' && e.target.id === 'code') { DO.unlock(); draw() } })
 function word(k) { const el = $('#word'); el.hidden = !k; const w = Array.isArray(k) ? k : WORDS[k]; if (k) el.innerHTML = `<div class="pap"><h2>${w[0]}</h2><p>${w[1]}</p></div>` }
 // Kurze Rueckfragen liegen im ruhigen Aussehen als Karte unten ueber dem Tisch
-const KURZ = ['quit', 'wipe', 'tear', 'locked', 're', 'pready', 'pwarm', 'pquit', 'wait', 'code']
-function sheet() { const el = $('#sheet'), html = ui.sheet ? SHEETS[ui.sheet]() : ''; el.hidden = !html; if (el._h !== html) { const t = el._n === ui.sheet ? el.scrollTop : 0; el.classList.toggle('auf', el._n !== ui.sheet); el.classList.toggle('leicht', html.startsWith('<nav')); el.classList.toggle('kurz', KURZ.includes(ui.sheet)); el.innerHTML = el._h = html; el._n = ui.sheet; el.scrollTop = t } }
+const KURZ = ['quit', 'wipe', 'tear', 'locked', 're', 'pready', 'pwarm', 'pquit', 'wait', 'code', 'ghilfe']
+// Fenster schliessen immer oben rechts, auch mitten in langen Listen. Der Knopf unten faellt dafuer weg
+const ZU = ['Zurück', 'Fertig', 'Alles klar', 'Weiterspielen']
+function nachOben(el) {
+  const p = el.querySelector('.pane'), k = p && !p.querySelector('.gx') && [...p.querySelectorAll('.btn')].filter(x => x.dataset.do === 'close' || ZU.includes(x.textContent)).pop(); if (!k) return
+  const r = k.parentElement; k.remove(); if (r !== p && r.children.length === 1) r.classList.add('allein')
+  p.classList.add('mitzu'); p.insertAdjacentHTML('afterbegin', `<div class="zu"><button class="gx" data-do="${k.dataset.do}" aria-label="${k.textContent}"></button></div>`)
+}
+function sheet() { const el = $('#sheet'), html = ui.sheet ? SHEETS[ui.sheet]() : ''; el.hidden = !html; if (el._h !== html) { const t = el._n === ui.sheet ? el.scrollTop : 0; el.classList.toggle('auf', el._n !== ui.sheet); el.classList.toggle('leicht', html.startsWith('<nav')); el.classList.toggle('kurz', KURZ.includes(ui.sheet)); el.innerHTML = el._h = html; if (!KURZ.includes(ui.sheet)) nachOben(el); el._n = ui.sheet; el.scrollTop = t } }
 
 function draw() {
   app.classList.toggle('four', S.set.four); app.dataset.karten = S.set.dunkel ? 'dunkel' : 'hell'; app.classList.toggle('calm', S.set.calm || rush()); app.classList.toggle('flott', rush())
@@ -792,7 +799,7 @@ function spielwahl(k) { if (S.set.spiel === k) return; S.set.spiel = k; start.on
 function ki(ms = 900) { clearTimeout(ki.k); ki.k = setTimeout(() => S.set.spiel === 'skat' ? brain.state === 'idle' && loadBrain() : vorrat(MODELLE).catch(() => {}), S.set.spiel === 'skat' ? ms : 9000) }
 const laedt = () => brain.state === 'loading' && performance.now() - brain.seit > 900 // kurzes Laden bleibt unsichtbar
 const DO = {
-  ...P.DO, skat: () => spielwahl('skat'), poker: () => spielwahl('poker'), menu: () => { ui.sheet = ui.view === 'poker' ? 'pmenu' : 'menu' }, hilfe: () => { ui.sheet = ui.view === 'poker' ? 'philfe' : 'hilfe' }, score: () => { ui.sheet = 'score' }, how: () => { ui.sheet = 'how' }, about: () => { ui.sheet = 'about'; fresher() }, version: () => { ui.sheet = 'version' }, update: () => { update() }, rules: () => { ui.sheet = 'rules' }, prefs: () => { ui.sheet = 'prefs' }, words: () => { ui.sheet = 'words' }, kontra: myContra, dev: () => { ui.sheet = 'dev' }, lauf: () => { ui.copied = ''; ui.sheet = 'lauf' }, laufstart: () => { testRun() }, laufstop: stopRun, laufcopy: () => { copyRun() }, devoff: () => { S.dev = fresh().dev; ui.tip = null; save(); aussehen(); DO.close() }, unlock: () => { ui.wrong = $('#code').value.trim().toUpperCase() !== 'GIG'; if (!ui.wrong) { S.dev.on = true; save(); ui.sheet = 'dev' } }, re: () => myRe(true), nore: () => myRe(false), coach: () => { coach() }, history: () => { ui.past = null; ui.sheet = 'history' }, last: () => { ui.sheet = 'last' },
+  skat: () => spielwahl('skat'), poker: () => spielwahl('poker'), menu: () => { ui.sheet = ui.view === 'poker' ? 'pmenu' : 'menu' }, hilfe: () => { ui.sheet = ui.view === 'poker' ? 'philfe' : 'hilfe' }, score: () => { ui.sheet = 'score' }, how: () => { ui.sheet = 'how' }, about: () => { ui.sheet = 'about'; fresher() }, version: () => { ui.sheet = 'version' }, update: () => { update() }, rules: () => { ui.sheet = 'rules' }, prefs: () => { ui.sheet = 'prefs' }, words: () => { ui.sheet = 'words' }, kontra: myContra, dev: () => { ui.sheet = 'dev' }, lauf: () => { ui.copied = ''; ui.sheet = 'lauf' }, laufstart: () => { testRun() }, laufstop: stopRun, laufcopy: () => { copyRun() }, devoff: () => { S.dev = fresh().dev; ui.tip = null; save(); aussehen(); DO.close() }, unlock: () => { ui.wrong = $('#code').value.trim().toUpperCase() !== 'GIG'; if (!ui.wrong) { S.dev.on = true; save(); ui.sheet = 'dev' } }, re: () => myRe(true), nore: () => myRe(false), coach: () => { coach() }, history: () => { ui.past = null; ui.sheet = 'history' }, last: () => { ui.sheet = 'last' },
   hands: () => { ui.sheet = 'hands' }, result: () => { ui.sheet = ui.past ? 'past' : 'result' }, full: () => { full(); ui.sheet = null },
   close: () => { if (ui.sheet === 're') return myRe(false); if (['looks', 'symbol'].includes(ui.sheet) && ui.zu === 'prefs') { ui.sheet = 'prefs'; return } ui.past = null; ui.sheet = ui.view === 'table' && G()?.phase === 'done' ? (M().over ? 'final' : 'result') : null },
   home: () => { P.verlassen(); P.stop(); run++; ui.view = 'start'; ui.sheet = null; ui.say = {}; ui.think = null; ui.hold = null; clearCards(); if (M()?.over) S.match = null; save(); schlaf() },
@@ -840,7 +847,7 @@ app.addEventListener('click', e => {
     if (M() && !M().over) { ui.sheet = 'locked'; return draw() }
     const kb = Object.keys(FIG).find(f => !S.opp.includes(f)); if (d.swap === kb) S.opp = [S.opp[1], kb]; else S.opp = S.opp.map(o => o === d.swap ? kb : o); save(); return draw()
   }
-  if (e.target.id === 'sheet') { if (['menu', 'score', 'stats', 'notes', 'looks', 'how', 'about', 'rules', 'prefs', 'words', 'history', 'past', 'dev', 'code', 'last', 'quit', 'locked', 'pwarm', 'pquit', 'version', 'plog', 'ptour', 'pana', 'pelo', 'pmodi', 'pnotes', 'pmenu', 'prank', 'phow', 'hilfe', 'philfe'].includes(ui.sheet)) { DO.close(); draw() } return }
+  if (e.target.id === 'sheet') { if (['menu', 'score', 'stats', 'notes', 'looks', 'how', 'about', 'rules', 'prefs', 'words', 'history', 'past', 'dev', 'code', 'last', 'quit', 'locked', 'pwarm', 'pquit', 'version', 'plog', 'ptour', 'pana', 'pelo', 'pmodi', 'pnotes', 'pmenu', 'prank', 'phow', 'hilfe', 'philfe', 'ghilfe'].includes(ui.sheet)) { DO.close(); draw() } return }
   if (!e.target.closest('#start, #sheet, #pbar')) { skip?.(); P.tap() }
 })
 SHEETS.locked = () => `<div class="pane dark"><h2>Erst fertig spielen</h2><div>In der laufenden Partie bleiben die Plätze besetzt. Mit „Neue Partie“ kannst du danach tauschen.</div>${btn('close', 'Alles klar', 'm')}</div>`
@@ -860,7 +867,7 @@ brain.onchange = () => {
 }
 
 Object.assign(SHEETS, P.SHEETS)
-P.init({ L: () => L, ruhig, calm: still, view: () => ui.view, pace, draw: () => draw(), sheet: k => { ui.sheet = k }, offen: () => ui.sheet, enter: () => { enter(); ui.sheet = null; ui.view = 'poker' } })
+P.init({ L: () => L, ruhig, calm: still, view: () => ui.view, pace, draw: () => draw(), sheet: k => { ui.sheet = k }, offen: () => ui.sheet, enter: () => { enter(); ui.sheet = null; ui.view = 'poker' } }); for (const k in P.DO) DO[k] ??= P.DO[k]
 function boot(hot) {
   const alt = hot?.S || load(); restore(alt); if (alt?.v === 1 && alt.set && !('neu' in alt.set)) S.set.neu = true // einmaliger Hinweis fuer alle, die das alte Aussehen kennen
   if (!['skat', 'poker'].includes(S.set.spiel)) { S.set.spiel = P.running() && !(M() && !M().over) ? 'poker' : 'skat'; save() }
@@ -894,4 +901,4 @@ async function update() { // holt die neue Fassung und startet neu; Spielstaende
   } catch (e) { los() }
 }
 fresher(); addEventListener('online', fresher)
-window.stammtisch = { state: () => S, ui, poker: P } // fuer Tests
+window.stammtisch = { state: () => S, ui, poker: P, guide: P.guide } // fuer Tests

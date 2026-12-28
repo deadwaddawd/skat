@@ -144,3 +144,6 @@ button:focus-visible{outline:2.5px solid var(--a);outline-offset:2px}
 /* Spielarten */
 .modi{display:grid;gap:0}.modi button{display:grid;align-content:start;gap:2px;text-align:left;padding:11px 34px 11px 0;border:0;border-top:1px solid var(--ln);border-radius:0;outline-offset:2px;position:relative;min-height:56px}.modi b{font:600 1.1rem/1.25 Figtree}.modi small{color:var(--dim);font-size:.93rem;line-height:1.3}.modi .on:not(:focus-visible){outline:0}.modi .on b{color:var(--a)}.modi .on:after{content:"";position:absolute;right:8px;top:50%;width:8px;height:15px;border:solid var(--a);border-width:0 2.5px 2.5px 0;transform:translateY(-65%) rotate(45deg)}
 .wide .modi{grid-template-columns:1fr 1fr;column-gap:36px}
+
+.st:not(.quer) .stisch:has(.wert){margin-bottom:1.35rem}
+.zu{margin-bottom:-18px}.pane .zu .gx{background:var(--bg);margin-right:-12px}
