@@ -3,6 +3,7 @@ import * as E from './engine.js'
 import { who, beer, cup, fingers, cardFace, cardName, label, SYM, SUITNAME, suitIcon, wall, sign } from './art.js'
 import { FIG, line, bidWord } from './talk.js'
 import { WORDS } from './words.js'
+import { poke, air, keepTime } from './leben.js'
 import * as sound from './sound.js'
 import { run as lauf, startRun, stopRun } from './testlauf.js'
 import { decode, summary } from './sim.js'
@@ -363,14 +364,14 @@ function scene() {
   const thing = (id, x, y, s) => `<div class="thing" style="${px({ left: x, top: y - s * 1.2, width: s })}">${id === 'mia' ? cup() : beer()}</div>`, drum = (id, x, y, s) => id === 'otto' ? `<div class="drum" style="${px({ left: x, top: y, width: s })}">${fingers()}</div>` : ''
   let s
   if (land) {
-    const box = (p, x) => { const w = R.side, k = Math.min(w, h - 16); return `<div class="box" style="${px({ left: x, top: 0, width: w, height: h })}">${wall(w, h)}${fig(m.seats[p], (w - k) / 2, h - k - 4, k, cls(p), mood(p))}</div><div class="rim" style="${px({ left: x, top: h - 8, width: w, height: 32 })}"></div>` + thing(m.seats[p], p === 1 ? x + w - k * .27 : x + 4, h - 3, k * .22) + drum(m.seats[p], x + w * (p === 1 ? .04 : .68), h - 14, k * .24) }
+    const box = (p, x) => { const w = R.side, k = Math.min(w, h - 16); return `<div class="box" style="${px({ left: x, top: 0, width: w, height: h })}">${wall(w, h)}${air()}${fig(m.seats[p], (w - k) / 2, h - k - 4, k, cls(p), mood(p))}</div><div class="rim" style="${px({ left: x, top: h - 8, width: w, height: 32 })}"></div>` + thing(m.seats[p], p === 1 ? x + w - k * .27 : x + 4, h - 3, k * .22) + drum(m.seats[p], x + w * (p === 1 ? .04 : .68), h - 14, k * .24) }
     s = box(1, safe.l) + box(2, W - safe.r - R.side) + tag(1) + tag(2)
   } else {
     const k = Math.min(W * .33, h - safe.t - 6, 190), kk = k * .74
-    s = wall(W, h) + fig(kb, W / 2 - kk / 2, h - kk + 4, kk, '', 'ruhig') + fig(m.seats[1], W * .17 - k / 2, h - k + 5, k, cls(1), mood(1)) + fig(m.seats[2], W * .83 - k / 2, h - k + 5, k, cls(2), mood(2))
+    s = wall(W, h) + `<div class="box" style="${px({ left: 0, top: 0, width: W, height: h })}">${air()}</div>` + fig(kb, W / 2 - kk / 2, h - kk + 4, kk, '', 'ruhig') + fig(m.seats[1], W * .17 - k / 2, h - k + 5, k, cls(1), mood(1)) + fig(m.seats[2], W * .83 - k / 2, h - k + 5, k, cls(2), mood(2))
     s += `<div class="rim" style="left:0;right:0;top:${h - 5}px;height:32px"></div>` + thing(m.seats[1], W * .325, h, k * .2) + thing(m.seats[2], W * .63, h, k * .2) + [1, 2].map(p => drum(m.seats[p], p === 1 ? 3 : W - k * .24 - 3, h - 13, k * .24)).join('') + tag(1) + tag(2) + `<div class="pl quiet" style="left:50%;top:${h}px">${FIG[kb].name} schaut zu</div>`
   }
-  const html = s + slate + menu; if (html !== HEAD.html) { $('#scene').innerHTML = HEAD.html = html }
+  const html = s + slate + menu; if (html !== HEAD.html) { $('#scene').innerHTML = HEAD.html = html; keepTime($('#scene')) }
 }
 function bubbles() {
   if (ui.view !== 'table') { $('#bubbles').innerHTML = ''; return }
@@ -477,18 +478,25 @@ function middle() {
 }
 
 function start() {
-  const el = $('#start'); el.hidden = ui.view !== 'start'; if (el.hidden) return
-  const { W, H, land } = L, sideways = land && H <= 560, w = sideways ? W * .46 : W, h = sideways ? H : Math.max(Math.min(H * .43, 400), Math.min(H - 665 * L.u, 560)), fw = Math.min(w, 560) / 3, m = M()
+  const el = $('#start'); el.hidden = ui.view !== 'start'; if (el.hidden) { start.on = false; return }
+  const { W, H, land, safe } = L, sideways = land && H <= 560, w = sideways ? W * .46 : W, fw = Math.min(w, 560) / 3, m = M()
   const kb = Object.keys(FIG).find(f => !S.opp.includes(f)), order = [S.opp[0], kb, S.opp[1]]
   const load = brain.state === 'loading' ? `<div><div class="note" style="margin-bottom:5px">Die Skat-KI wird geladen: ${Math.round(brain.progress * 100)} %</div><div class="meter"><i style="width:${brain.progress * 100}%"></i></div></div>` : brain.state === 'failed' ? '<div class="note">Die Skat-KI ließ sich nicht laden. Bis dahin spielen alle nach einfachen Regeln. <button data-do="reload" style="text-decoration:underline;min-height:44px">Noch mal laden</button></div>' : ''
-  const top = el.scrollTop
-  el.innerHTML = `<div class="room" style="height:${h}px">${wall(w, h)}${sign()}<div class="trio" style="top:${h - fw * 1.02 - 30}px">${order.map((f, i) => `<div style="transform:scale(${i === 1 ? .82 : 1.05});transform-origin:50% 100%">${who(f, i === 1 ? 'ruhig' : 'froh')}</div>`).join('')}</div><div class="rim" style="left:0;right:0;bottom:0;height:38px"></div>${order.map((f, i) => `<div class="pl" style="left:${w / 2 + (i - 1) * fw}px;bottom:6px">${FIG[f].name}</div>`).join('')}</div>
-  <div class="st"><div class="seats">${order.map((f, i) => `<div class="${i === 1 ? 'seat off' : 'seat'}"><button data-swap="${f}" style="width:100%;min-height:44px" aria-label="${FIG[f].name} ${i === 1 ? 'an den Tisch holen' : 'zuschauen lassen'}"><b>${i === 1 ? 'schaut zu' : FIG[f].name}</b><span>${i === 1 ? 'an den Tisch holen' : FIG[f].art}</span></button>${i === 1 ? '' : `<button class="lvl" data-lvl="${f}">${LNAME[S.level[f]]}</button>`}</div>`).join('')}</div>
-  ${m && !m.over ? btn('resume', `Skat weiterspielen, Spiel ${m.n} von ${m.len}`, 'm') : btn('new', 'Skat spielen', 'm')}
-  ${btn('poker', P.state().t && !P.state().t.over ? 'Poker weiterspielen' : 'Poker spielen', 'm')}
-  <div class="two">${m && !m.over ? btn('new', 'Neue Partie') : btn('words', 'Begriffe')}${btn('stats', 'Statistik')}${btn('rules', 'Hausregeln')}${btn('prefs', 'Einstellungen')}${btn('looks', 'Design')}${btn('how', 'Bedienung')}</div>${load}
-  <div class="note">Eine Skatpartie hat ${S.set.len} Spiele. <button data-do="about" style="text-decoration:underline;min-height:44px">Über das Spiel</button>${install ? '<br><button data-do="install" style="text-decoration:underline;min-height:44px">Auf den Startbildschirm legen</button>' : ''}</div></div>`
-  el.scrollTop = top
+  // Alles passt auf einen Bildschirm: erst die Knoepfe messen, der Raum bekommt den Rest. Wird es eng, ruecken die Knoepfe zusammen (data-eng)
+  if (!el.children.length) el.innerHTML = '<div class="room"></div><div class="st"></div>'
+  const [room, st] = el.children, on = m && !m.over, put = (e, k, html) => { if (e._h !== k) { e._h = k; e.innerHTML = html(); return true } }
+  const list = `<div class="seats">${order.map((f, i) => `<div class="${i === 1 ? 'seat off' : 'seat'}"><button data-swap="${f}" style="width:100%;min-height:44px" aria-label="${FIG[f].name} ${i === 1 ? 'an den Tisch holen' : 'zuschauen lassen'}"><b>${i === 1 ? 'schaut zu' : FIG[f].name}</b><span>${i === 1 ? 'an den Tisch holen' : FIG[f].art}</span></button>${i === 1 ? '' : `<button class="lvl" data-lvl="${f}">${LNAME[S.level[f]]}</button>`}</div>`).join('')}</div>
+  <div class="spiele">${on ? `<div class="weiter">${btn('resume', `Skat weiterspielen<small>Spiel ${m.n} von ${m.len}</small>`, 'm')}${btn('new', 'Neu')}</div>` : btn('new', 'Skat spielen', 'm')}
+  ${btn('poker', P.state().t && !P.state().t.over ? 'Poker weiterspielen' : 'Poker spielen', 'm')}</div>
+  <div class="two three">${btn('rules', 'Hausregeln')}${btn('looks', 'Design')}${btn('how', 'Bedienung')}</div>${load}
+  <div class="note"><span class="lang">Eine Skatpartie hat ${S.set.len} Spiele. </span><button data-do="about" style="text-decoration:underline;min-height:44px">Über das Spiel</button>${install ? ' <button data-do="install" style="text-decoration:underline;min-height:44px">Auf den Startbildschirm legen</button>' : ''}</div>`
+  put(st, list, () => list); st.style.height = ''
+  const least = sideways ? 0 : Math.max(safe.t + 82 + fw * .95, 185); let need = 0
+  for (const k of sideways ? [1, 2] : [0, 1, 2]) { el.dataset.eng = k; need = st.offsetHeight; if (H - need >= least) break }
+  const h = sideways ? H : Math.round(Math.max(least, Math.min(H - need, H * .52))), fits = need + (sideways ? 0 : h) <= H + 1; el.style.overflowY = fits ? 'hidden' : 'auto'; if (fits) { el.scrollTop = 0; st.style.height = H - (sideways ? 0 : h) + 'px' }
+  const icon = (d, t, p) => `<button class="ic" data-do="${d}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg></button>`
+  if (put(room, [w, h, order, S.set.look, safe.t, safe.r].join(), () => `${wall(w, h)}${air()}${sign()}<div class="icons">${icon('words', 'Begriffe', '<path d="M12 6.500C9.500 4.600 6 4.200 3 4.800v13.400c3-.6 6.500-.2 9 1.700 2.500-1.900 6-2.300 9-1.700V4.800c-3-.6-6.500-.2-9 1.700zv13.400"/>')}${icon('stats', 'Statistik', '<path d="M5 20v-7M12 20V4M19 20V9" stroke-width="4"/>')}${icon('prefs', 'Einstellungen', '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3.200M12 18.300v3.200M2.500 12h3.200M18.300 12h3.200M5.300 5.300l2.200 2.200M16.500 16.500l2.200 2.200M5.300 18.700l2.200-2.200M16.500 7.500l2.200-2.200" stroke-width="3"/><circle cx="12" cy="12" r="6.300"/>')}</div><div class="trio" style="top:${h - fw * 1.02 - 30}px">${order.map((f, i) => `<div class="f-${f}" style="transform:scale(${i === 1 ? .82 : 1.05});transform-origin:50% 100%">${who(f, i === 1 ? 'ruhig' : 'froh')}</div>`).join('')}</div><div class="rim" style="left:0;right:0;bottom:0;height:38px"></div>${order.map((f, i) => `<div class="pl" style="left:${w / 2 + (i - 1) * fw}px;bottom:6px">${FIG[f].name}</div>`).join('')}`)) { room.style.height = h + 'px'; keepTime(room) }
+  if (!start.on) { start.on = true; el.classList.add('ein'); setTimeout(() => el.classList.remove('ein'), 900) }
 }
 
 // ---------- Blaetter: Menue, Regeln, Abrechnung ----------
@@ -618,7 +626,7 @@ app.addEventListener('pointermove', e => { // Finger auf der Kurve zeigt den Sta
 app.addEventListener('input', e => { if (P.input(e)) return; const k = e.target.dataset.range; if (!k) return; S.dev[k] = +e.target.value; e.target.closest('label').querySelector('b').textContent = e.target.value; save() })
 app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'code') { DO.unlock(); draw() } })
 function word(k) { const el = $('#word'); el.hidden = !k; if (k) el.innerHTML = `<div class="pap"><h2>${WORDS[k][0]}</h2><p>${WORDS[k][1]}</p></div>` }
-function sheet() { const el = $('#sheet'), html = ui.sheet ? SHEETS[ui.sheet]() : ''; el.hidden = !html; if (el._h !== html) { const t = el._n === ui.sheet ? el.scrollTop : 0; el.innerHTML = el._h = html; el._n = ui.sheet; el.scrollTop = t } }
+function sheet() { const el = $('#sheet'), html = ui.sheet ? SHEETS[ui.sheet]() : ''; el.hidden = !html; if (el._h !== html) { const t = el._n === ui.sheet ? el.scrollTop : 0; el.classList.toggle('auf', el._n !== ui.sheet); el.innerHTML = el._h = html; el._n = ui.sheet; el.scrollTop = t } }
 
 function draw() {
   app.classList.toggle('four', S.set.four); app.classList.toggle('calm', S.set.calm || rush()); app.classList.toggle('flott', rush())
@@ -656,6 +664,7 @@ app.addEventListener('click', e => {
   if (d.word) return word(d.word)
   if (!$('#word').hidden) return word(null)
   if (b?.disabled || b?.tagName === 'A') return
+  if (!b && !ui.sheet) poke(e.clientX, e.clientY)
   if (!b && e.target.closest('.trio')) { taps = Date.now() - tapAt < 700 ? taps + 1 : 1; tapAt = Date.now(); if (taps === 5) { taps = 0; ui.sheet = 'notes'; draw() } return }
   if (!b && ui.sheet === 'about' && e.target.closest('.pane')) { taps = Date.now() - tapAt < 1200 ? taps + 1 : 1; tapAt = Date.now(); if (taps === 3) { taps = 0; ui.wrong = false; ui.sheet = S.dev.on ? 'dev' : 'code'; draw(); $('#code')?.focus() } return }
   if (d.mins) { S.dev.mins = +d.mins; save(); return draw() }

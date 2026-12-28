@@ -8,4 +8,6 @@ export const cleanSkill = s => s && [s.sum, s.n, s.swing].every(Number.isFinite)
 export const learn = (s, loss) => { const k = s.n > 150 ? .99 : 1; s.sum = s.sum * k + loss; s.n = s.n * k + 1 }
 export const placed = (s, place) => { s.swing = Math.max(-.3, Math.min(.3, s.swing + [0, -.12, 0, .04, .08][place])) }
 export const weak = (level, s) => FIX[level] ?? Math.max(0, Math.min(1.8, .5 + 12 * s.sum / s.n + s.swing))
-export const options = x => ({ cold: .015 + .335 * x, noise: .06 + 1.2 * x })
+// Solange Mitgehen wenig kostet, bleiben die Bots oefter dabei (limp, gern); sonst sitzt du fast immer nur einem gegenueber
+export const options = x => ({ cold: .015 + .335 * x, noise: .06 + 1.2 * x, limp: .75, gern: .5 })
+export const JUDGE = { noise: 0, limp: .75 } // bewertet deine Zuege, ohne Aufschlag

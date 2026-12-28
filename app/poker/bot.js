@@ -9,7 +9,7 @@ const ranks = v => { const o = [...v.keys()].sort((x, y) => v[x] - v[y]), q = ne
 const START = '32o 42o 72o 62o 52o 82o 83o 43o 73o 63o 92o 53o 93o 32s 84o 94o 42s 62s 64o 74o 72s T2o 54o 52s 82s T3o J2o 43s 95o 85o 75o 83s 73s 65o T4o 53s 63s J3o T5o 92s 93s Q2o 74s 64s 76o J4o 86o 84s 96o 94s T2s Q3o T3s J5o T6o 54s 75s J6o 87o 85s T4s Q4o T5s 95s J2s 65s 97o K2o J3s 22 T7o Q5o 76s J7o 86s Q6o K3o 96s 98o J5s J4s Q2s T6s K4o 87s T8o J6s 33 Q7o K5o Q3s 97s J8o Q4s Q5s K6o T7s Q8o A2o K2s Q6s K3s J7s T9o 98s K7o Q7s A3o J9o K4s Q9o T8s K8o J8s A4o 44 A6o K6s K5s A5o Q8s A2s A7o JTo T9s K9o J9s K7s A3s 55 A4s Q9s QTo A8o K8s QJo A6s A5s KTo A9o K9s JTs A7s 66 KJo A8s QTs KQo ATo QJs A9s AJo KTs KJs 77 AQo KQs ATs AKo AJs AQs 88 AKs 99 TT JJ QQ KK AA'.split(' ')
 let PRE; const pre = () => PRE ??= ranks(Float64Array.from(A, (a, i) => { const b = B[i], x = Math.max(a >> 2, b >> 2), y = Math.min(a >> 2, b >> 2); return START.indexOf(R[x] + R[y] + (x === y ? '' : (a & 3) === (b & 3) ? 's' : 'o')) }))
 const seen = new WeakMap(), strength = (g, st) => { let c = seen.get(g); if (!c) seen.set(g, c = [pre()]); if (!c[st]) { const b = g.board.slice(0, st + 2), h = [...b, 0, 0], v = new Int32Array(M), L = b.length; for (let i = 0; i < M; i++) if (!b.includes(A[i]) && !b.includes(B[i])) { h[L] = A[i]; h[L + 1] = B[i]; v[i] = rate(h, L + 2) } c[st] = ranks(v) } return c[st] }
-export const DEFAULT = { samples: 300, blur: .06, bluff: .06, real: [.8, .88, .94, 1], pos: .06, cold: .015, prior: 12, keep: .55, firm: .85, trap: .5, stake: .3, open: [0, .8, .5, .32, .22] }
+export const DEFAULT = { samples: 300, blur: .06, bluff: .06, real: [.8, .88, .94, 1], pos: .06, cold: .015, prior: 12, keep: .55, firm: .85, trap: .5, stake: .3, open: [0, .8, .5, .32, .22], limp: 0, gern: 0 }
 // Grundannahme je Lage: [Anteil Erhoehen, Anteil Mitgehen]. 0 = vor dem Flop, offen; 1 = vor dem Flop, erhoeht; 2 = danach, kein Einsatz; 3 = danach, Einsatz liegt
 const BASE = [[.2, .15], [.07, .17], [.38, .62], [.1, .42]]
 const lage = (st, raised) => st ? (raised ? 3 : 2) : raised ? 1 : 0
@@ -31,8 +31,10 @@ export function makeBot(opt = {}) {
       for (let to of sizes) { to = Math.max(l.min, Math.round(to / 5) * 5); if (to < top * .6) opts.push({ a: 'raise', to }) } if (top < 25 * g.bb || top < 2.5 * base) opts.push({ a: 'raise', to: top }) }
     for (const o of opts) { o.ev = 0; const more = o.to - g.bet, big = st ? more / (T0 + l.cost + more) / .4 : Math.max(.6, (o.to / Math.max(3 * g.bb, g.bet)) ** .45); o.stay = foes.map(f => f.acted || o.a === 'raise' || g.bet > f.paid ? (more <= 0 ? (f.acted && f.paid >= g.bet ? 1 : 1 - (1 - f.stay ** Math.max(.6, big)) * (f.paid >= g.bet ? 0 : 1)) : Math.max(f.stay ** big, f.raised ? Math.max(.35, P.firm - .12 * big) : 0, f.acted && f.paid > g.bb ? P.keep * f.stay ** (big / 3) : 0)) : 1) }
     // Eroeffnen vor dem Flop nur mit den besten Haenden, je nachdem, wie viele noch nach ihm dran sind; sonst zu viele schwache Haende
+    // gern: Aufschlag in Big Blinds fuers Mitgehen, solange es wenig kostet; limp: Anteil der Haende, die dafuer ueberhaupt in Frage kommen
+    const cheap = !st && l.cost > 0 && l.cost <= 3 * g.bb && l.cost <= .06 * g.stacks[me]
     if (!st && !g.raises && P.open) { let after = 0; for (let i = 1; i < g.n; i++) { const q = (me + i) % g.n; if (!g.folded[q] && !g.acted[q]) after++ } const q = now.q[ID[mine[0] * 52 + mine[1]]], in_ = g.hist[0].some(e => e.a === 'call')
-      if (q < 1 - (in_ ? .3 : P.open[Math.min(4, after)] ?? .2)) { opts.length = 1; if (!l.check && q < 1 - (in_ ? .5 : 0)) return bot.last = { opts, win: { a: 'fold', ev: 0 } }, ['fold'] } }
+      if (q < 1 - (in_ ? .3 : P.open[Math.min(4, after)] ?? .2)) { opts.length = 1; if (!l.check && q < 1 - Math.max(in_ ? .5 : 0, cheap ? P.limp : 0)) return bot.last = { opts, win: { a: 'fold', ev: 0 } }, ['fold'] } }
     const need = 5 - g.board.length, h = [...g.board, 0, 0, 0, 0, 0, 0, 0].slice(0, 7), used = new Uint8Array(52), pick = foes.map(() => 0), val = foes.map(() => 0)
     const late = foes.every(f => (f.q - g.button + g.n - 1) % g.n < (me - g.button + g.n - 1) % g.n), R = P.real[st] + (late ? P.pos : -P.pos / 2)
     let done = 0
@@ -50,6 +52,7 @@ export function makeBot(opt = {}) {
     }
     if (!done) return l.check ? ['call'] : ['fold']
     let win = l.check ? { a: 'call', ev: -Infinity } : { a: 'fold', ev: 0 }; const stack = g.stacks[me] + g.paid[me]
+    if (cheap) opts[0].ev += P.gern * g.bb * done
     for (const o of opts) { o.ev /= done; const put = (o.to - g.paid[me]) / stack; o.ev -= P.stake * put * put * stack; if (o.a === 'raise') o.ev -= P.cold * T0; o.ev += (rnd() - .5) * (P.noise ?? .06) * T0; if (o.ev > win.ev) win = o }
     bot.last = { opts, win }; return [win.a, win.to]
   }

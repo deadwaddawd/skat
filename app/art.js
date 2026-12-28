@@ -83,7 +83,8 @@ export function cardFace(c) {
   return `<svg viewBox="0 0 100 142">${b}</svg>`
 }
 let n = 0
-export function wall(w, h, P = Q) {
+export const wall = (w, h, P = Q) => P ? room(w, h, P) : keep(`w ${w} ${h}`, () => room(w, h))
+function room(w, h, P) {
   if (P) return keep(`${P.name} ${w} ${h}`, () => P.szene(w, h).replace('<svg ', '<svg class="wall" aria-hidden="true" '))
   const lamps = w > 300 ? [w * .32, w * .68] : [w * .5]
   const id = 'g' + n++; let g = `<rect width="${w}" height="${h}" fill="#7d4f36"/>`

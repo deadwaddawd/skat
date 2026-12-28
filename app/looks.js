@@ -33,7 +33,7 @@ export function setLook(k) {
 @media (orientation:landscape){#app{background-image:${uri(P.tisch(915, 412))}}}
 #start{background:radial-gradient(ellipse at 50% 70%,var(--t),var(--t2))}
 .rim{background:${uri(P.tresen(412, 32))} center/auto 100%}
-.btn{${frame('knopf', '22 40', '14px 24px')}}.btn.m{${frame('knopf-haupt-schlicht', '22 46', '16px 30px')}}.st .btn.m{border-image-source:${uri(T['knopf-haupt'])}}
+.btn{${frame('knopf', '22 40', '14px 24px')}}.btn.m{${frame('knopf-haupt-schlicht', '22 46', '16px 30px')}}.st .btn.m{border-image-source:${uri(T['knopf-haupt'])}}[data-eng="2"] .st .btn.m,.weiter .btn.m.m{border-image-source:${uri(T['knopf-haupt-schlicht'])}}
 .btn:active,.btn.m:active{box-shadow:none}.btn:disabled{border-image:none;background:#0006;border-radius:13px;color:#fffd}
 .pl,.pl.quiet{${frame('namensschild', '10 14', '7px 10px')};color:${F.schriftAufPapier}}.pl.solo{${frame('namensschild-spielt', '12 24', '7px 14px')};padding-inline:19px}
 .menu{background:${uri(T.menue)} center/100% 100%;box-shadow:none}.menu i{display:none}`
