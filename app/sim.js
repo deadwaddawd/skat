@@ -3,7 +3,7 @@ import * as E from './engine.js'
 import * as AI from './ai.js'
 import { opponent, partner } from './notes.js'
 import { FIG } from './talk.js'
-// o: { lv Niveau des Autopiloten, bs/bd Staerke der Gegner, wenn du allein spielst / Gegenspieler bist, seats: [null, id, id], mut }
+// o: { lv Niveau des Autopiloten, bs/bd Staerke der Gegner, wenn du allein spielst / Gegenspieler bist, seats: [null, id, id], mut; nur fuer Messungen: wild (Anteil Zufallskarten bei dir), raw }
 export async function playGame(o, dealer, rnd) { // rnd: eigener Zufall fuers Geben, damit Messungen dieselben Karten vergleichen
   for (let passed = 0; ; passed++) {
     const g = E.deal((dealer + passed) % 3, rnd), ld = p => (g.fore - p + 3) % 3
@@ -13,19 +13,20 @@ export async function playGame(o, dealer, rnd) { // rnd: eigener Zufall fuers Ge
     if (g.phase === 'passed') continue
     const D = g.declarer, h = await AI.chooseHand(g.hands[D], who(D))
     if (h) { E.playHand(g); E.declare(g, h) } else { E.takeSkat(g); const x = await AI.chooseGame(g.hands[D], who(D)); E.declare(g, x, x.drop) }
-    while (g.phase === 'play') { const p = g.turn; E.play(g, p, AI.chooseCard(E.viewFor(g, p), who(p)).card) }
-    return { g: { dealer: g.dealer, dealt: g.dealt, found: g.contract.hand ? g.skat : g.found, drop: g.contract.hand ? null : g.skat, declarer: D, bid: g.bid.value, contract: g.contract, trace: g.trace, score: g.result.score, won: g.result.won }, passed }
+    while (g.phase === 'play') { const p = g.turn; if (!p && o.wild && Math.random() < o.wild) { const ok = E.legal(g.hands[0], g.trick, g.contract.k); E.play(g, 0, ok[Math.random() * ok.length | 0]); continue } E.play(g, p, AI.chooseCard(E.viewFor(g, p), who(p)).card) }
+    return { raw: o.raw ? g : null, g: { dealer: g.dealer, dealt: g.dealt, found: g.contract.hand ? g.skat : g.found, drop: g.contract.hand ? null : g.skat, declarer: D, bid: g.bid.value, top: g.bid.top, contract: g.contract, trace: g.trace, score: g.result.score, won: g.result.won }, passed }
   }
 }
 // ---------- Zahlencode ----------
 // Alles wird als Folge von Ziffern mit wechselnder Basis geschrieben. Beim Lesen ergibt sich jede Basis aus dem bisherigen Spielverlauf
-const KINDS = 'CSHDGN', IDS = Object.keys(FIG), VERSION = 1
-function game(io, x) { // io(basis, wert) schreibt oder liest; x ist beim Lesen leer
+const KINDS = 'CSHDGN', IDS = Object.keys(FIG), VERSION = 2 // 1: ohne die Gebote der drei Spieler
+function game(io, x, v = VERSION) { // io(basis, wert) schreibt oder liest; x ist beim Lesen leer
   const g = E.deal(0), n = [10, 10, 10, 2], own = [[], [], [], []]; g.dealer = io(3, x?.dealer); g.fore = (g.dealer + 1) % 3
   const has = x && [...x.dealt, x.found]
   for (const c of E.DECK) { const free = [0, 1, 2, 3].filter(p => own[p].length < n[p]), p = free[io(free.length, x && free.findIndex(q => has[q].includes(c)))]; own[p].push(c) }
   g.hands = own.slice(0, 3); g.dealt = g.hands.map(h => h.slice()); g.skat = own[3]
   g.declarer = io(3, x?.declarer); g.bid.value = E.BIDS[io(E.BIDS.length, x && E.BIDS.indexOf(x.bid))]; g.phase = 'pick'
+  if (v > 1) { const b = [0, ...E.BIDS]; g.bid.top = [0, 1, 2].map(p => b[io(b.length, x && b.indexOf(x.top[p]))]) }
   const k = KINDS[io(6, x && KINDS.indexOf(x.contract.k))], hand = io(2, x && +x.contract.hand), ouvert = !!io(2, x && +x.contract.ouvert)
   if (hand) { E.playHand(g); E.declare(g, { k, ouvert }) }
   else { E.takeSkat(g); const h = g.hands[g.declarer].slice(), a = io(12, x && h.indexOf(x.drop[0])), b = io(12, x && h.indexOf(x.drop[1])); E.declare(g, { k, ouvert }, [h[a], h[b]]) }
@@ -33,7 +34,7 @@ function game(io, x) { // io(basis, wert) schreibt oder liest; x ist beim Lesen 
   return g
 }
 function head(io, o) {
-  io(100, VERSION); const r = {}; for (const [k, b] of [['n', 10000], ['passed', 10000], ['lv', 101], ['bs', 101], ['bd', 101], ['fix', 2], ['secs', 10000]]) r[k] = io(b, o && Math.round(o[k]))
+  const r = { v: io(100, VERSION) }; for (const [k, b] of [['n', 10000], ['passed', 10000], ['lv', 101], ['bs', 101], ['bd', 101], ['fix', 2], ['secs', 10000]]) r[k] = io(b, o && Math.round(o[k]))
   r.seats = [null, IDS[io(3, o && IDS.indexOf(o.seats[1]))], IDS[io(3, o && IDS.indexOf(o.seats[2]))]]; return r
 }
 const check = s => { let c = 7; for (const d of s) c = (c * 31 + +d) % 9973; return String(c).padStart(4, '0') }
@@ -47,7 +48,7 @@ export function encode(o, games) {
 export function decode(code) {
   const s = code.replace(/\D/g, ''); if (s.length < 20 || check(s.slice(0, -4)) !== s.slice(-4)) throw Error('Code unvollständig oder verändert')
   let n = BigInt(s.slice(0, -4)); const get = b => { const v = Number(n % BigInt(b)); n /= BigInt(b); return v }
-  const o = head(get), games = []; for (let i = 0; i < o.n; i++) games.push(game(get)); if (n !== 1n) throw Error('Code passt nicht zusammen'); return { o, games }
+  const o = head(get), games = []; for (let i = 0; i < o.n; i++) games.push(game(get, null, o.v)); if (n !== 1n) throw Error('Code passt nicht zusammen'); return { o, games }
 }
 // ---------- Auswertung ----------
 export function summary(games) {

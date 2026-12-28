@@ -202,7 +202,7 @@ export function wantRe(v, { level, mut = 0 }) {
 
 // ---------- Karte ----------
 // Die Merksaetze gehen vor, solange sie nach Ansicht der Skat-KI nicht klar schaden (Netz-Punkte, im Gegenspiel geviertelt)
-const limitAt = temp => 24 + Math.min(16, temp * .3) // so viel darf ein einzelner Zug hoechstens kosten
+const limitAt = temp => 24 + Math.min(16, temp * .3) + Math.max(0, temp - 80) * .3 // so viel darf ein einzelner Zug hoechstens kosten
 const TRUST = { schmieren: 5, 'nichts verschenken': 5, 'Stich holen': 3, 'Ass ausspielen': 2, nachspielen: 2 }
 // Dumm und fuer jeden am Tisch zu sehen: beim Null ohne Not den Stich nehmen
 function fatal(v, m) {
@@ -225,7 +225,7 @@ export function chooseCard(v, { level, temp = 0, maxim = true, skill = 1, id }) 
   // Automatisch: je niedriger das Niveau, desto oefter eine schwaechere Karte. Nie beim Schmieren, nie ein Zug, der wie ein Defekt aussieht
   if (level === 'auto' && temp > 0 && q[1] && why !== 'schmieren' && why !== 'nichts verschenken') {
     const unit = v.me === v.declarer || v.contract.k === 'N' ? 1 : 4, dear = gift(v), habit = !v.trick.length && HABIT[id] || (() => 0)
-    const pool = q.map(x => ({ card: x.card, loss: (q[0].q - x.q) * unit })).filter(x => x.loss <= Math.min(limitAt(temp), 10 + temp * 3) && !(x.loss > 3 && dear.includes(x.card))).map(x => ({ card: x.card, loss: Math.max(0, x.loss - habit(x.card, v.contract.k)) }))
+    const pool = q.map(x => ({ card: x.card, loss: (q[0].q - x.q) * unit })).filter(x => x.loss <= Math.min(limitAt(temp), 5 + temp * 3) && !(x.loss > 3 && dear.includes(x.card))).map(x => ({ card: x.card, loss: Math.max(0, x.loss - habit(x.card, v.contract.k)) }))
     let r = Math.random() * pool.reduce((n, x) => n + Math.exp(-x.loss / temp), 0)
     for (const x of pool) if ((r -= Math.exp(-x.loss / temp)) <= 0) return { card: x.card, why }
   }

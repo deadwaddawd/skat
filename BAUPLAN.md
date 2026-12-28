@@ -37,7 +37,9 @@ Kein Knopf führt hin. Zum Nachsehen fünfmal schnell auf die Figuren der Starts
 
 Nach jedem Spiel spielt `analyse` die Partie nach und bewertet jede Karte des Menschen nur mit dessen damaligem Wissen. Aus den verschenkten Netz-Punkten je Karte wird das Niveau: 100 verschenkt nichts, 0 legt blind. Die Bots sind auf derselben Skala geeicht (`TEMP` in `notes.js`, gemessen mit `calibrate.mjs`): `temp` bestimmt, wie locker sie zwischen den Karten wählen.
 
-Zielstärke der Gegner = Niveau (halb gesamt, halb die eigene Rolle) + 2 + Schwung (−20 bis +20, je Rolle). Der Schwung ruht bei drei von vier gewonnenen Alleinspielen und einem von drei gewonnenen Gegenspielen. Start bei 55/45, in den ersten zehn Spielen bis 14 runter oder 10 rauf, danach höchstens 6 je Spiel, nie mitten im Spiel. Unter etwa 35 werden die Gegner nicht mehr über einzelne Karten schwächer, sondern reizen mutiger und drücken schlechter. Der Partner im Gegenspiel ist immer stärker als der Alleinspieler. `chooseCard` sortiert Züge aus, die wie ein Defekt aussehen (`fatal`, `gift`, `limitAt`). Schwächen und Reizverhalten werden notiert, steuern aber nichts direkt. Messen: `test/adapt.mjs`, `test/gegenspiel.mjs`.
+Zielstärke der Gegner = Kurve `AIM` in `notes.js` über das Niveau (halb gesamt, halb die eigene Rolle) + Schwung (−14 bis +14, je Rolle). Der Schwung ruht bei 8 von 10 gewonnenen Alleinspielen und 3 von 10 gewonnenen Gegenspielen. Start bei 36/18, in den ersten zehn Spielen bis 14 runter oder 10 rauf, danach höchstens 6 je Spiel, nie mitten im Spiel. Unter 50 reizen die Gegner mutiger, unter 28 machen sie auch größere Fehler, aber nie einen, der wie ein Defekt aussieht (`fatal`, `gift`).
+
+Zielwerte: 40 bis 45 % der 12er-Partien, 75 bis 85 % der Alleinspiele, 25 bis 35 % der Gegenspiele, in 28 bis 35 % der Spiele selbst Alleinspieler. Abnahme mit `test/ziele.mjs lauf` (Niveau 10 bis 100, je 2016 Spiele ab dem 13. Spiel): Niveau 40 bis 100 bei 43 bis 47 / 81 bis 86 / 25 bis 34 / 28 bis 31 %. Niveau 30: 47 / 75 / 41 / 25, 20: 39 / 72 / 38 / 24, 10: 29 / 65 / 35 / 24. Nach Änderungen an Bots oder Anpassung wiederholen.
 
 ## Stammtischregeln
 

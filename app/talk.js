@@ -1,8 +1,8 @@
 // Sprueche. Jedes Design hat seinen eigenen Ton, dazu kommt ein gemeinsamer Vorrat. Nichts wiederholt sich, bevor alles dran war.
 export const FIG = {
   mia: { name: 'Mia', art: 'zählt mit', mut: 0 },
-  otto: { name: 'Otto', art: 'mauert gern', mut: -22 },
-  lena: { name: 'Lena', art: 'reizt mutig', mut: 16 }
+  otto: { name: 'Otto', art: 'mauert gern', mut: -13 },
+  lena: { name: 'Lena', art: 'reizt mutig', mut: 10 }
 }
 const ALL = {
   schmieren: 'Für uns.|Die nehmen wir mit.|Da liegt sie gut.|Gern geschehen.',

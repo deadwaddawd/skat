@@ -18,17 +18,18 @@ const BLIND = { solo: 11.3, def: 4.28 }, START = 60, ROLES = ['solo', 'def'], CA
 const scale = (loss, role) => 100 * (1 - Math.sqrt(Math.min(1, loss / BLIND[role])))
 // Niveau -> wie locker ein Bot mit dieser Rolle waehlt
 const TEMP = {
-  solo: [[100, 0], [80, 2], [71, 4], [62, 7], [56, 11], [50, 16], [44, 24], [40, 40], [35, 80]],
-  def: [[100, 0], [74, 2], [62, 4], [55, 7], [48, 11], [43, 16], [38, 24], [34, 40], [28, 80]]
+  solo: [[100, 0], [80, 2], [71, 4], [62, 7], [56, 11], [50, 16], [44, 24], [40, 40], [35, 80], [24, 130], [12, 200], [0, 300]],
+  def: [[100, 0], [74, 2], [62, 4], [55, 7], [48, 11], [43, 16], [38, 24], [34, 40], [28, 80], [20, 130], [10, 200], [0, 300]]
 }
 export function temp(level, role) {
   const t = TEMP[role]; if (level >= 100) return 0
   for (let i = 1; i < t.length; i++) if (level >= t[i][0]) { const [a, x] = t[i - 1], [b, y] = t[i]; return y + (x - y) * (level - b) / (a - b) }
-  return 80
+  return 300
 }
 // Einstellungen eines Gegners auf „Automatisch“. lv: Zielstaerke, solo: spielt er allein?
-// Schwaecher als etwa 35 geht nicht ueber einzelne Karten, ohne albern zu wirken. Darunter reizen die Gegner mutiger und verlieren so oefter
-export const opponent = (lv, solo, mut) => ({ level: 'auto', skill: clamp(lv / 100, 0, 1), temp: temp(clamp(lv, 0, 100), solo ? 'solo' : 'def'), mut: mut + Math.max(0, 50 - lv) * 1.4 })
+// Unter 50 reizen die Gegner ausserdem mutiger und verlieren so oefter
+export const bold = lv => clamp(50 - lv, 0, 40)
+export const opponent = (lv, solo, mut) => ({ level: 'auto', skill: clamp(lv / 100, 0, 1), temp: temp(clamp(lv, 0, 100), solo ? 'solo' : 'def'), mut: mut + bold(lv) })
 // Dein Partner im Gegenspiel spielt immer etwas besser als der Alleinspieler. Bei Anfaengern deutlich besser, damit zusammen etwas geht
 export const partner = lv => Math.min(100, lv + 12 + Math.max(0, 50 - lv) * .9)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
@@ -36,18 +37,25 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x))
 export function niveau(s, role) {
   if (!role) return Math.round((niveau(s, 'solo') + niveau(s, 'def')) / 2)
   const prior = BLIND[role] * (1 - START / 100) ** 2, [n, loss] = s.r[role]
-  const w = 14 * Math.max(.02, 1 - n / 70)
+  const w = 9 * Math.max(.02, 1 - n / 70)
   return Math.round(scale((loss + prior * w) / (n + w), role))
 }
-// Nach jedem Spiel: Gegner nah ans Niveau ruecken, einen Hauch darueber. Der Schwung sorgt fuer Spannung:
-// nach Niederlagen lassen sie nach, nach Siegen ziehen sie an. Ruhe ist bei 3 von 4 gewonnenen Alleinspielen und
-// einem von drei gewonnenen Gegenspielen. Am Anfang geht es schnell (14 runter, 10 rauf je Spiel), spaeter hoechstens 6, damit es niemand merkt
+// Niveau -> Staerke der Gegner [wenn du allein spielst, wenn du im Gegenspiel bist]. Gemessen mit test/ziele.mjs auf diese Ziele:
+// 40-45 % der 12er-Partien, 75-85 % der Alleinspiele, 25-35 % der Gegenspiele, in 28-35 % der Spiele selbst Alleinspieler
+const AIM = [[0, 0, 0], [15, 14, 6], [30, 36, 25], [50, 54, 40], [70, 74, 46], [90, 86, 47], [100, 92, 48]]
+export function aim(n, role) {
+  const j = role === 'solo' ? 1 : 2, i = Math.max(1, AIM.findIndex(a => a[0] >= n)), a = AIM[i - 1], b = AIM[i]
+  return a[j] + (b[j] - a[j]) * (clamp(n, 0, 100) - a[0]) / (b[0] - a[0])
+}
+// Nach jedem Spiel: Gegner auf die Zielstaerke ruecken. Der Schwung sorgt fuer Spannung:
+// nach Niederlagen lassen sie nach, nach Siegen ziehen sie an. Ruhe ist bei 8 von 10 gewonnenen Alleinspielen und
+// 3 von 10 gewonnenen Gegenspielen. Am Anfang geht es schnell (14 runter, 10 rauf je Spiel), spaeter hoechstens 6, damit es niemand merkt
 export function tune(s, g) {
   const me = g.declarer === 0, won = g.result.won === me
-  const k = me ? 'solo' : 'def'; s.mood[k] = clamp(s.mood[k] * .95 + (me ? (won ? 1.5 : -4.5) : (won ? 3.6 : -1.8)), -20, 20)
-  for (const r of ROLES) s.bot[r] = +clamp(clamp((niveau(s) + niveau(s, r)) / 2 + 2 + s.mood[r], 0, 100), s.bot[r] - (s.games <= 10 ? 14 : 6), s.bot[r] + (s.games <= 10 ? 10 : 6)).toFixed(1)
+  const k = me ? 'solo' : 'def'; s.mood[k] = clamp(s.mood[k] * .95 + (me ? (won ? 1.1 : -4.4) : (won ? 3.5 : -1.5)), -14, 14)
+  for (const r of ROLES) s.bot[r] = +clamp(clamp(aim((niveau(s) + niveau(s, r)) / 2, r) + s.mood[r], 0, 100), s.bot[r] - (s.games <= 10 ? 14 : 6), s.bot[r] + (s.games <= 10 ? 10 : 6)).toFixed(1)
 }
-export const freshNotes = () => ({ v: 1, games: 0, a: {}, bid: { brav: 0, passt: 0, mutig: 0 }, r: { solo: [0, 0], def: [0, 0] }, mood: { solo: 0, def: -8 }, bot: { solo: 55, def: 45 } })
+export const freshNotes = () => ({ v: 1, games: 0, a: {}, bid: { brav: 0, passt: 0, mutig: 0 }, r: { solo: [0, 0], def: [0, 0] }, mood: { solo: -5, def: -8 }, bot: { solo: 36, def: 18 } })
 export function cleanNotes(s) {
   const d = freshNotes(); if (!s || s.v !== 1) return d
   const num = x => Number.isFinite(x) && x >= 0 ? x : 0
@@ -56,7 +64,7 @@ export function cleanNotes(s) {
   for (const r of ROLES) {
     if (Array.isArray(s.r?.[r])) { const [n, l] = s.r[r].map(num); d.r[r] = [n, Math.min(l || 0, n * CAP)] }
     if (Number.isFinite(s.bot?.[r])) d.bot[r] = clamp(s.bot[r], 0, 100)
-    const x = typeof s.mood === 'number' ? s.mood : s.mood?.[r]; if (Number.isFinite(x)) d.mood[r] = clamp(x, -20, 20)
+    const x = typeof s.mood === 'number' ? s.mood : s.mood?.[r]; if (Number.isFinite(x)) d.mood[r] = clamp(x, -14, 14)
   }
   return d
 }
