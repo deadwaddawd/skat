@@ -75,7 +75,16 @@ export const SUITNAME = { C: 'Kreuz', S: 'Pik', H: 'Herz', D: 'Karo', G: 'Grand'
 export const cardName = c => SUITNAME[c[0]] + ' ' + ({ A: 'Ass', T: 'Zehn', K: 'König', Q: 'Dame', J: 'Bube' }[c[1]] || c[1])
 export const suitIcon = (k, cls = '') => `<svg class="suit s${SUIT[k]} ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[SUIT[k]]}"/></svg>`
 // Karte als SVG; die Farben kommen aus CSS, damit das vierfarbige Blatt nur ein Schalter ist
+// Ruhiges Blatt: nur Wert und Zeichen. Farben kommen aus ruhig.css; art „hell“ oder „dunkel“ gilt unabhaengig von der Einstellung
+let RUHIG = false
+export const ruhigesBlatt = x => { RUHIG = x }
+export function ruhigeKarte(c, art = '') {
+  if (c === '#') return `<svg class="kb rueck" viewBox="0 0 100 142"><rect x="1" y="1" width="98" height="140" rx="9"/><rect x="11" y="11" width="78" height="120" rx="11" stroke-dasharray="4 4"/></svg>`
+  const k = SUIT[c[0]]
+  return `<svg class="kb k${k} ${art}" viewBox="0 0 100 142"><rect x="1" y="1" width="98" height="140" rx="9"/><g fill="currentColor"><text x="9" y="43" font-family="Figtree,sans-serif" font-weight="700" font-size="46" letter-spacing="-2">${label(c)}</text>${pip(k, 22, 66, 25)}${pip(k, 64, 105, 50)}</g></svg>`
+}
 export function cardFace(c) {
+  if (RUHIG) return ruhigeKarte(c)
   if (Q) return keep(c, () => (c === '#' ? Q.back() : karte({ ...Q.farben, bild: Q.bild, ass: Q.ass, naht: Q.naht, rand: Q.rand_ }, SUIT[c[0]], label(c))).replace(' width="100" height="142">', '>'))
   if (c === '#') return `<svg viewBox="0 0 100 142">${BACK}</svg>`
   const k = SUIT[c[0]], r = label(c)

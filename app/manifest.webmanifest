@@ -1,7 +1,7 @@
 {
  "name": "Stammtisch: Skat und Poker",
  "short_name": "Stammtisch",
- "description": "Skat und Poker gegen Mia, Otto und Lena. Ohne Anmeldung, auch offline.",
+ "description": "Skat und Poker gegen Bots. Ohne Anmeldung, auch offline.",
  "lang": "de",
  "start_url": "./",
  "scope": "./",
@@ -11,8 +11,8 @@
   "standalone"
  ],
  "orientation": "any",
- "background_color": "#1a4437",
- "theme_color": "#1a4437",
+ "background_color": "#1d3b33",
+ "theme_color": "#1d3b33",
  "categories": [
   "games"
  ],

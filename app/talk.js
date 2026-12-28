@@ -1,4 +1,4 @@
-// Sprueche. Jedes Design hat seinen eigenen Ton, dazu kommt ein gemeinsamer Vorrat. Nichts wiederholt sich, bevor alles dran war.
+// Sprueche. Das ruhige Aussehen nimmt nur den gemeinsamen Vorrat, jedes alte Design hat seinen eigenen Ton, dazu kommt ein gemeinsamer Vorrat. Nichts wiederholt sich, bevor alles dran war.
 export const FIG = {
   mia: { name: 'Mia', art: 'zählt mit', mut: 0 },
   otto: { name: 'Otto', art: 'mauert gern', mut: -13 },
@@ -49,10 +49,10 @@ const OWN = {
   }
 }
 let tone = 'wirtshaus', left = {}
-export function setTone(k) { tone = OWN[k] ? k : 'wirtshaus'; left = {} }
+export function setTone(k) { tone = k; left = {} }
 const CARDY = /Tr[uü]mpf|Augen|Zehn|Einundsechzig/ // beim Null und beim Ramsch gibt es das so nicht
 export function line(kind, who, k) {
-  const id = tone + who + kind, all = [...(OWN[tone][who][kind]?.split('|') || []), ...ALL[kind].split('|')], ok = t => !('NR'.includes(k) && k && CARDY.test(t))
+  const id = tone + who + kind, all = [...(OWN[tone]?.[who]?.[kind]?.split('|') || []), ...ALL[kind].split('|')], ok = t => !('NR'.includes(k) && k && CARDY.test(t))
   let pool = (left[id] || []).filter(ok); if (!pool.length) pool = (left[id] = all.slice()).filter(ok)
   const t = pool[Math.floor(Math.random() * pool.length)]; left[id] = left[id].filter(x => x !== t); return t
 }

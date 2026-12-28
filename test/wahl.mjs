@@ -1,17 +1,17 @@
 // Umschalter der Startseite: je Spiel nur die eigenen Dinge, Wahl wird gemerkt. node test/wahl.mjs <ordner>
-import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'
+import { stand } from './stand.mjs'; import { createRequire } from 'node:module'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright'), out = process.argv[2], root = new URL('../app/', import.meta.url).pathname; fs.mkdirSync(out, { recursive: true })
 const T = { js: 'text/javascript', html: 'text/html', css: 'text/css', woff2: 'font/woff2', wasm: 'application/wasm' }, srv = http.createServer((q, r) => { const f = path.join(root, q.url === '/' ? 'index.html' : q.url.split('?')[0]); if (!fs.existsSync(f)) { r.writeHead(404); return r.end() } r.writeHead(200, { 'content-type': T[f.split('.').pop()] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r) }).listen(0)
 const b = await chromium.launch(), errs = [], ok = (t, x) => x || errs.push(t), p = await (await b.newContext({ viewport: { width: 390, height: 797 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' })).newPage(); p.on('pageerror', e => errs.push(String(e)))
-await p.addInitScript(() => { Element.prototype.requestFullscreen = async () => {}; if (!localStorage.getItem('stammtisch.v1')) localStorage.setItem('stammtisch.v1', JSON.stringify({ v: 1, set: { look: 'gartenlaube' } })) })
+await p.addInitScript(s => { Element.prototype.requestFullscreen = async () => {}; if (!localStorage.getItem('stammtisch.v1')) localStorage.setItem('stammtisch.v1', s) }, JSON.stringify(stand(process.env.LOOK)))
 const go = async () => { await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForTimeout(400) }, text = s => p.$eval(s, e => e.textContent), klick = s => p.click(s), da = async s => !!(await p.$(s)), zu = () => klick('#sheet [data-do=close]')
 const SKAT = /Skat|Partie|Hausregeln|reizt|mauert|Reizhilfe|Augen|Alleinspieler/, POKER = /Poker|Turnier|Chips|Handhilfe|Einspiel/, ohne = s => s.replace(/^SkatPoker/, '')
-await go(); ok('Start mit Skat', SKAT.test(ohne(await text('.st'))) && !POKER.test(ohne(await text('.st')))); ok('Begriffe beim Skat', await da('.icons [data-do=words]'))
+await go(); ok('Start mit Skat', SKAT.test(ohne(await text('.st'))) && !POKER.test(ohne(await text('.st')))); ok('Begriffe beim Skat', await da('[data-do=words]'))
 for (const s of ['stats', 'prefs']) { await klick(`.ic[data-do=${s}]`); ok('Poker im Skatblatt ' + s, !POKER.test(await text('#sheet'))); await zu() }
-await klick('[data-do=poker]'); await p.waitForTimeout(400); await p.screenshot({ path: out + '/poker.png' }); ok('Skat auf der Pokerseite', !SKAT.test(ohne(await text('.st'))) && POKER.test(ohne(await text('.st')))); ok('Begriffe beim Poker', !(await da('.icons [data-do=words]')))
+await klick('[data-do=poker]'); await p.waitForTimeout(400); await p.screenshot({ path: out + '/poker.png' }); ok('Skat auf der Pokerseite', !SKAT.test(ohne(await text('.st'))) && POKER.test(ohne(await text('.st')))); ok('Begriffe beim Poker', !(await da('[data-do=words]')))
 for (const s of ['stats', 'prefs']) { await klick(`.ic[data-do=${s}]`); ok('Skat im Pokerblatt ' + s, !SKAT.test(await text('#sheet'))); await p.waitForTimeout(350); await p.screenshot({ path: `${out}/${s}.png` }); await zu() }
 for (const n of ['4', '5', '6', '3', '4']) { await klick('[data-pfoes]'); ok('Gegner ' + n, (await text('[data-pfoes] .lvl')) === n) }
-await klick('[data-plv]'); await klick('[data-plen]'); ok('Staerke und Laenge', (await text('[data-plv] .lvl')) === 'Leicht' && (await text('[data-plen] .lvl')) === 'Lang')
+await klick('[data-plv]'); await klick('[data-plen]'); ok('Staerke und Laenge', (await text('[data-plv] .lvl')) === 'Leicht' && /^Lang/.test(await text('[data-plen] .lvl')))
 await go(); ok('Wahl gemerkt', await da('[data-do=pnew]') && (await text('[data-pfoes] .lvl')) === '4')
 await klick('[data-plv]'); await klick('[data-plv]'); await klick('[data-plv]'); await klick('[data-do=pnew]'); await p.waitForTimeout(350); await p.screenshot({ path: out + '/einspielen.png' }); ok('Erklaerung vor dem Einspielen', await da('#sheet [data-do=pstart]')); await zu(); ok('zurueck zur Startseite', await da('.wahl'))
 await klick('[data-do=pnew]'); await klick('#sheet [data-do=pstart]'); await p.waitForTimeout(500); ok('fuenf am Tisch', await p.evaluate(() => stammtisch.poker.state().t.stacks.length) === 5)

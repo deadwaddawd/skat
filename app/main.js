@@ -1,13 +1,14 @@
 // Ablauf, Anzeige und Bedienung. Regeln stehen in engine.js, Bot-Entscheidungen in ai.js (laufen im Worker).
 import * as E from './engine.js'
-import { who, beer, cup, fingers, cardFace, cardName, label, SYM, SUITNAME, suitIcon, wall, tischwand, weiter, raum, sign } from './art.js'
+import { who, beer, cup, fingers, cardFace, ruhigeKarte, cardName, label, SYM, SUITNAME, suitIcon, wall, tischwand, weiter, raum, sign } from './art.js'
 import { FIG, line, bidWord } from './talk.js'
 import { WORDS } from './words.js'
 import { poke, air, keepTime, wandel } from './leben.js'
 import * as sound from './sound.js'
 import { run as lauf, startRun, stopRun } from './testlauf.js'
 import { decode, summary } from './sim.js'
-import { LOOKS, setLook, pack } from './looks.js'
+import { LOOKS, setLook, ruhig } from './looks.js'
+import { FARBEN, namen, gutNamen, tisch, schild, starttisch, skatMasse } from './ruhig.js'
 import { freshStats, cleanStats, FEATS, countGame, countMatch } from './stats.js'
 import { freshNotes, cleanNotes, takeNotes, noteBid, niveau, opponent, partner, fixed, read } from './notes.js'
 import { brain, ask, loadBrain } from './brain.js'
@@ -18,8 +19,8 @@ const $ = s => document.querySelector(s), app = $('#app'), KEY = 'stammtisch.v1'
 const LEVELS = ['auto', 'leicht', 'mittel', 'schwer'], LNAME = { auto: 'Automatisch', leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' }
 const fresh = () => ({
   v: 1, opp: ['lena', 'otto'], level: { mia: 'auto', otto: 'auto', lena: 'auto' }, match: null, stats: freshStats(), notes: freshNotes(),
-  set: { len: 12, seeger: false, four: false, help: true, eyes: false, calm: false, one: false, look: 'wirtshaus', contra: false, bock: false, ramsch: 0, sound: true, buzz: true },
-  dev: { on: false, level: 80, tip: true, auto: false, speed: 1, mins: 1, code: '', count: false, fix: false, opp: 60 }
+  set: { len: 12, seeger: false, four: false, help: true, eyes: false, calm: false, one: false, farbe: 'gruen', dunkel: false, neu: false, contra: false, bock: false, ramsch: 0, sound: true, buzz: true },
+  dev: { on: false, level: 80, tip: true, auto: false, speed: 1, mins: 1, code: '', count: false, fix: false, opp: 60, look: '' }, namen: namen(3)
 })
 let S = fresh(), neuer = null
 const ui = { view: 'start', sel: [], kind: null, ann: {}, sheet: null, say: {}, mood: {}, hold: null, helpFor: null, help: null, busy: null }
@@ -33,7 +34,11 @@ function restore(raw) {
   if (!Array.isArray(s.opp) || s.opp.length !== 2 || s.opp.some(o => !FIG[o])) s.opp = d.opp
   for (const k in s.level) if (!LEVELS.includes(s.level[k])) s.level[k] = 'auto'
   if (s.match && !(s.match.g?.hands?.length === 3 && s.match.seats?.length === 3)) s.match = null
-  if (!LOOKS.some(l => l[0] === s.set.look)) s.set.look = 'wirtshaus'
+  if (!FARBEN[s.set.farbe]) s.set.farbe = 'gruen'
+  if (!LOOKS.some(l => l[0] === s.dev.look)) s.dev.look = ''
+  delete s.set.look // bis Version 14 stand hier das Design; die alten gibt es jetzt nur im Testmodus
+  if (!gutNamen(s.namen, 3)) s.namen = d.namen
+  if (s.match && !gutNamen(s.match.namen, 2)) s.match.namen = namen(2, s.namen)
   for (const k of ['level', 'opp']) if (!(s.dev[k] >= 0 && s.dev[k] <= 100)) s.dev[k] = d.dev[k]
   if (![1, 3].includes(s.dev.mins)) s.dev.mins = 1
   if (typeof s.dev.code !== 'string') s.dev.code = ''
@@ -44,15 +49,17 @@ function restore(raw) {
 const LKEY = 'stammtisch.log'; let LOG = []
 function loadLog() { try { const a = JSON.parse(localStorage.getItem(LKEY)); LOG = Array.isArray(a) ? a.filter(x => x?.g?.dealt?.length === 3 && x.g.result && Array.isArray(x.g.trace) && x.seats?.length === 3 && Number.isFinite(x.p)).slice(-100) : [] } catch (e) { LOG = [] } }
 function logGame(p) {
-  const { seats } = M(), { dealer, fore, dealt, skat, found, declarer, contract, bid, trace, result, contra, bock } = G(), { quotes, ...r } = result
-  LOG.push(JSON.parse(JSON.stringify({ t: Date.now(), p, seats, g: { dealer, fore, dealt, skat, found, declarer, contract, bid: { value: bid.value, top: bid.top }, trace, result: r, contra, bock } }))); LOG = LOG.slice(-100)
+  const { seats, namen } = M(), { dealer, fore, dealt, skat, found, declarer, contract, bid, trace, result, contra, bock } = G(), { quotes, ...r } = result
+  LOG.push(JSON.parse(JSON.stringify({ t: Date.now(), p, seats, namen, g: { dealer, fore, dealt, skat, found, declarer, contract, bid: { value: bid.value, top: bid.top }, trace, result: r, contra, bock } }))); LOG = LOG.slice(-100)
   try { localStorage.setItem(LKEY, JSON.stringify(LOG)) } catch (e) { /* dann ohne Liste */ }
 }
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) } catch (e) { return null } }
 
 // ---------- Partie ----------
 const M = () => S.match, G = () => S.match?.g
-const nameOf = p => p === 0 ? 'Du' : FIG[M().seats[p]].name
+// Namen: im ruhigen Aussehen zufaellig und fuer eine ganze Partie gleich (S.namen gehoert zur naechsten), in den alten Designs von den Figuren
+const nameIn = (m, p) => !p ? 'Du' : ruhig() ? m?.namen?.[p - 1] || 'Gegner ' + p : FIG[m.seats[p]].name
+const nameOf = p => nameIn(M(), p), platzName = f => ruhig() ? S.namen[S.opp.indexOf(f)] : FIG[f].name
 const bot = p => {
   const id = M().seats[p], g = G(), role = g.contract && g.declarer === p ? 'solo' : 'def', k = M().skill
   if (S.level[id] !== 'auto') return { id, ...fixed(S.level[id], { duSolo: !!g.contract && g.declarer === 0, solo: role === 'solo', mate: !!g.contract && g.declarer !== null && g.declarer !== 0 && g.declarer !== p, mut: FIG[id].mut }) }
@@ -64,7 +71,7 @@ const leadRel = (g, p) => (g.fore - p + 3) % 3 // wer kommt heraus, vom Spieler 
 const relTop = (g, p) => [0, 1, 2].map(i => i ? g.bid.top[(p + i) % 3] : 0)
 
 function newMatch() {
-  S.match = { seats: [null, ...S.opp], len: S.set.len, seeger: S.set.seeger, rules: { contra: S.set.contra, bock: S.set.bock, ramsch: S.set.ramsch }, bock: 0, rr: 0, skill: null, n: 0, rows: [], sum: [0, 0, 0], dealer: Math.floor(Math.random() * 3), g: null }
+  S.match = { seats: [null, ...S.opp], namen: S.namen.slice(0, 2), len: S.set.len, seeger: S.set.seeger, rules: { contra: S.set.contra, bock: S.set.bock, ramsch: S.set.ramsch }, bock: 0, rr: 0, skill: null, n: 0, rows: [], sum: [0, 0, 0], dealer: Math.floor(Math.random() * 3), g: null }; S.namen = namen(3, S.namen)
   nextGame()
 }
 function nextGame(again) {
@@ -206,19 +213,19 @@ function endMatch() {
 function fx(cls, ms) { if (calm() || rush()) return; const el = $('#scene'); el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); clearTimeout(fx[cls]); fx[cls] = setTimeout(() => el.classList.remove(cls), ms) }
 const still = () => rush() || calm() || matchMedia('(prefers-reduced-motion:reduce)').matches
 function fox() { // der Fuchs tanzt bei Schneider oder Schwarz ueber den Tisch
-  if (still()) return
+  if (still() || ruhig()) return
   const el = document.createElement('div'); el.className = 'fox'; el.innerHTML = `<div>${who('fuchs')}</div>`; app.append(el); setTimeout(() => el.remove(), 3600)
 }
 // Karten fliegen in Gruppen zu den Mitspielern, der Skat bleibt kurz in der Mitte
 function dealing() {
   if (still()) return
-  const root = $('#cards'), w = 40 * L.u, from = { x: L.W / 2 - w / 2, y: L.H * .4 }
+  const root = $('#cards'), w = 40 * L.u, from = { x: L.W / 2 - w / 2, y: R.tisch ? R.tisch.y + R.tisch.h / 2 - w * .7 : L.H * .4 }; if (R.tisch) from.x = R.tisch.x + R.tisch.w / 2 - w / 2
   sound.play('geben')
   const fly = (to, delay, stay) => { const el = document.createElement('div'); el.className = 'k'; el.style.width = w + 'px'; el.style.zIndex = 90; el.innerHTML = cardFace('#'); root.append(el)
     const a = `translate(${from.x}px,${from.y}px)`, b = `translate(${to.x - (stay ? 0 : w / 2)}px,${to.y - w * .7}px) rotate(${stay ? 0 : 160}deg) scale(${stay ? 1 : .7})`
     el.animate([{ transform: a, opacity: 0 }, { transform: a, opacity: 1, offset: .15 }, { transform: b, opacity: 1, offset: stay ? .4 : .85 }, { transform: b, opacity: stay ? 1 : 0, offset: stay ? .85 : 1 }, { transform: b, opacity: 0 }], { duration: stay ? 1500 : 420, delay, fill: 'both', easing: 'ease-out' }).finished.then(() => el.remove(), () => el.remove()) }
   ;[3, 4, 3].forEach((n, r) => { for (const p of [1, 2]) for (let i = 0; i < n; i++) fly(headAt(p), r * 260 + p * 60 + i * 28) })
-  for (const i of [-1, 1]) fly({ x: L.W / 2 - w / 2 + i * w * .55, y: from.y + w * .7 }, 230, true)
+  for (const i of [-1, 1]) fly({ x: from.x + i * w * .55, y: from.y + w * .7 }, 230, true)
 }
 // Wer lange ueberlegt, wird beobachtet: Otto trommelt, Mia rueckt die Brille, Lena wippt
 let idle; const watch = () => { clearTimeout(idle); $('#scene').classList.remove('warten'); if (calm() || ui.view !== 'table' || ui.sheet) return; const g = G(), me = g && (g.turn === 0 || (g.phase === 'bid' && E.bidder(g) === 0)); if (me) idle = setTimeout(() => $('#scene').classList.add('warten'), 7000) }
@@ -334,6 +341,7 @@ function measure() {
 }
 function regions(n) { // n = Karten auf der Hand
   const { W, H, land, u, safe } = L, disc = ['discard', 'declare'].includes(G()?.phase) && G().turn === 0
+  if (ruhig()) return skatMasse(L, n, disc)
   if (land) {
     const side = Math.min(150, Math.max(104, W * .155)) + 0, cw = Math.min(H * .235, 118 * u), right = Math.max(124, W * .16)
     const handTop = H - cw * 1.42 * .97 - safe.b
@@ -349,11 +357,30 @@ const px = o => Object.entries(o).map(([k, v]) => `${k}:${v}px`).join(';')
 const HEAD = {}
 function headAt(p) { // Mitte des Gesichts, fuer Sprechblasen und Kartenwege
   if (p === 0) return { x: L.W / 2, y: L.H }
+  if (R.tag) return { x: R.tag[p][0], y: R.tag[p][1] }
   if (L.land) return { x: p === 1 ? L.safe.l + R.side / 2 : L.W - L.safe.r - R.side / 2, y: R.sceneH * .5 }
   return { x: p === 1 ? L.W * .17 : L.W * .83, y: R.sceneH * .6 }
 }
+// Ruhiges Aussehen: Kopfzeile, Tisch und Namensschilder. Unter dem Namen steht beim Reizen, was jemand macht, danach der Punktestand
+function stand(p) {
+  const g = G(), b = g.bid
+  if (g.phase !== 'bid') return ['pick', 'discard', 'declare'].includes(g.phase) ? g.declarer === p ? 'spielt' : 'passt' : `${sgn(M().sum[p])} Punkte`
+  return b.out[p] ? 'passt' : b.say === p ? b.turn === 'hear' ? `reizt ${E.bidValue(g)}` : 'überlegt' : b.hear === p ? b.turn === 'hear' ? 'überlegt' : 'hört' : 'wartet'
+}
+function augen() { // „Augen mitzaehlen“ aus den Einstellungen
+  const g = G(), c = g.contract; if (!S.set.eyes || !c || !['play', 'done'].includes(g.phase)) return ''
+  return c.k === 'R' ? `Augen ${g.eyes[0]}` : c.k === 'N' ? '' : `Augen ${g.pts[0] + (g.declarer === 0 && !c.hand ? E.points(g.skat) : 0)} : ${g.pts[1]}`
+}
+function ruhigeSzene() {
+  const g = G(), m = M(), { W } = L, u = R.u, now = g.phase === 'bid' ? E.bidder(g) : g.turn, k = R.kopf, tip = S.dev.on && ui.tip?.text ? `<br>${S.dev.auto ? 'Auto' : 'Tipp'}: ${ui.tip.text}` : ''
+  const an = p => ui.hold ? ui.hold.win === p : now === p && g.phase !== 'done' && !ui.busy, aus = p => p && (g.phase === 'bid' ? g.bid.out[p] : ['pick', 'discard', 'declare'].includes(g.phase) && g.declarer !== p), t = R.tisch
+  const html = `<div class="kopfz" style="left:${k.l}px;right:${k.r}px;top:${k.t}px"><span>${[`Spiel ${m.n} von ${m.len}`, g.bock ? 'Bock' : '', 'Du ' + sgn(m.sum[0]), augen()].filter(Boolean).join(' · ')}${tip}</span><button class="menu" data-do="menu" aria-label="Menü"><i></i><i></i></button></div>`
+    + (t ? tisch(t.x, t.y, t.w, t.h, t.r, u) + [1, 2, 0].map(p => schild(nameOf(p), ...R.tag[p], p ? stand(p) : '', { u: L.u, rand: W, g: g.dealer === p, cls: an(p) ? 'on' : aus(p) ? 'out' : '' })).join('') : '')
+  if (html !== HEAD.html) $('#scene').innerHTML = HEAD.html = html
+}
 function scene() {
   if (ui.view !== 'table') return
+  if (ruhig()) return ruhigeSzene()
   const g = G(), m = M(), { W, land, safe } = L, h = R.sceneH, kb = Object.keys(FIG).find(f => !m.seats.includes(f))
   const now = g.phase === 'bid' ? E.bidder(g) : g.turn
   const tag = p => { const solo = g.declarer === p && g.contract; return `<div class="pl ${solo ? 'solo' : ''}" style="left:${headAt(p).x}px;top:${land ? h - 2 : h - 1}px">${nameOf(p)}<small>${solo ? 'spielt' : g.contract && g.declarer !== null && g.declarer !== 0 && g.declarer !== p ? 'mit dir' : g.phase === 'bid' && g.dealer === p ? 'gibt' : ''}</small></div>`.replace('<small></small>', '') }
@@ -376,6 +403,7 @@ function scene() {
 }
 function bubbles() {
   if (ui.view !== 'table') { $('#bubbles').innerHTML = ''; return }
+  if (ruhig()) { $('#bubbles').innerHTML = [1, 2].filter(p => ui.say[p] && R.tisch).map(p => `<div class="bub ${p === 1 ? 'l' : 'r'}" style="top:${R.tag[p][1] + 17 * L.u}px;${p === 1 ? `left:${Math.max(8, R.tag[1][0] - 56 * R.u)}` : `right:${Math.max(8, L.W - R.tag[2][0] - 56 * R.u)}`}px">${ui.say[p].text}</div>`).join(''); return }
   $('#bubbles').innerHTML = [1, 2].filter(p => ui.say[p]).map(p => {
     const b = ui.say[p], h = headAt(p), off = L.land ? R.side * .5 + 8 : L.W * .13, y = L.land ? R.sceneH * .3 : Math.max(L.safe.t + 6, R.sceneH * .16)
     return `<div class="bub ${b.big ? 'loud' : ''} ${p === 1 ? 'l' : 'r'}" style="top:${y + (p === 2 && !L.land && ui.say[1] ? 40 * L.u : 0)}px;${p === 1 ? `left:${h.x + off}` : `right:${L.W - h.x + off}`}px">${b.text}</div>`
@@ -390,22 +418,28 @@ function cards() {
   const k = g.contract?.k || ui.kind, H = E.sortHand(g.hands[0], k), { W, land, u } = L, disc = g.phase === 'discard' && g.turn === 0
   const mine = g.phase === 'play' && g.turn === 0 && !ui.hold, ok = mine ? E.legal(g.hands[0], g.trick, k) : null
   R = regions(H.length); const w = R.cw, lift = 16 * u
+  const klasse = (c, sel) => 'mine' + (ok && !ok.includes(c) ? ' dim' : '') + (sel ? ' sel' : '') + (disc && ui.neu?.includes(c) && !sel ? ' neu' : ''), tr = ui.hold ? ui.hold.cards : g.trick, open = g.contract?.ouvert && g.declarer !== 0 && g.phase === 'play'
+  if (ruhig()) {
+    H.forEach((c, i) => { const sel = ui.sel.includes(c), [x, y] = R.karte[i]; want.set(c, { c, x, y: y - (sel ? 16 * R.u : 0), rot: 0, w, z: 20 + i, cls: klasse(c, sel), i }) })
+    tr.forEach(([p, c], i) => { const tief = open && !land ? R.tisch.h * .14 : 0, [x, y] = R.spot[p]; want.set(c, { c, x: x - R.tw / 2, y: y - R.tw * .71 + (p ? tief * 1.6 : tief * .4), rot: 0, w: R.tw, z: 60 + i, cls: ui.hold?.win === p ? 'win' : '', from: p }) })
+    if (open) { const o = E.sortHand(g.hands[g.declarer], k), ow = R.offen.w, st = Math.min(ow * .9, (R.tisch.w * .86 - ow) / 9), mx = R.tisch.x + R.tisch.w / 2; o.forEach((c, i) => want.set(c, { c, x: mx - (st * (o.length - 1) + ow) / 2 + i * st, y: R.offen.y, rot: 0, w: ow, z: 5 + i, cls: '', from: g.declarer })) }
+  } else {
   const rows = R.rows === 2 ? [H.slice(0, Math.ceil(H.length / 2)), H.slice(Math.ceil(H.length / 2))] : [H]
   rows.forEach((row, r) => {
     const span = R.handR - R.handL, n = row.length, stp = n > 1 ? Math.min((span - w) / (n - 1), w * (land ? .9 : .92)) : 0, x0 = R.handL + (span - w - stp * (n - 1)) / 2
     row.forEach((c, i) => {
       const t = i - (n - 1) / 2, sel = ui.sel.includes(c), y = R.handTop + (R.rows === 2 ? r * (R.handH - w * 1.42 - 6) : 6) + t * t * 1.1 * u
-      want.set(c, { c, x: x0 + i * stp, y: y - (sel ? lift : 0), rot: t * (land ? .8 : 1.3), w, z: 20 + r * 12 + i, cls: 'mine' + (ok && !ok.includes(c) ? ' dim' : '') + (sel ? ' sel' : '') + (disc && ui.neu?.includes(c) && !sel ? ' neu' : ''), i: r * 5 + i })
+      want.set(c, { c, x: x0 + i * stp, y: y - (sel ? lift : 0), rot: t * (land ? .8 : 1.3), w, z: 20 + r * 12 + i, cls: klasse(c, sel), i: r * 5 + i })
     })
   })
   // Stich
-  const mid = { x: W / 2, t: R.mid.t, b: L.H - R.mid.b }, open = g.contract?.ouvert && g.declarer !== 0 && g.phase === 'play', free = mid.b - mid.t - (land ? 58 : 60) * u - (open ? 62 * u : 0)
+  const mid = { x: W / 2, t: R.mid.t, b: L.H - R.mid.b }, free = mid.b - mid.t - (land ? 58 : 60) * u - (open ? 62 * u : 0)
   const tw = land ? Math.min(free / 1.42 / 1.16, 128 * u) : Math.min(W * .295, free / 1.42 / 1.3, 170), top = mid.t + (land ? 30 : 32) * u + (open ? 62 * u : 0) + (land ? 0 : Math.max(0, free - tw * 1.42 * 1.4) * .5)
   const spot = { 1: land ? [-1.02, 0, -8] : [-.93, .02, -7], 2: land ? [1.02, 0, 8] : [.93, .02, 7], 0: land ? [0, .16, -1] : [0, free / tw / 1.42 > 1.45 ? .4 : .28, -1] }
-  const tr = ui.hold ? ui.hold.cards : g.trick
   tr.forEach(([p, c], i) => { const s = spot[p]; want.set(c, { c, x: mid.x - tw / 2 + s[0] * tw, y: top + s[1] * tw * 1.42, rot: s[2], w: tw, z: 60 + i, cls: ui.hold && ui.hold.win === p ? 'win' : '', from: p }) })
   // Offene Karten beim Ouvert
   if (open) { const o = E.sortHand(g.hands[g.declarer], k), ow = 44 * u, st = Math.min(ow * .82, (W - R.mid.l - R.mid.r - ow) / 9); o.forEach((c, i) => want.set(c, { c, x: mid.x - (st * (o.length - 1) + ow) / 2 + i * st, y: mid.t + 30 * u, rot: 0, w: ow, z: 5 + i, cls: '', from: g.declarer })) }
+  }
   const root = $('#cards'), tf = o => `translate(${o.x.toFixed(1)}px,${o.y.toFixed(1)}px) rotate(${o.rot}deg)`
   for (const [c, el] of nodes) if (!want.has(c)) {
     nodes.delete(c); const to = headAt(ui.sweep ?? 0); el.style.transform = `translate(${to.x - 30}px,${to.y}px) scale(.35)`; el.style.opacity = 0; el.classList.remove('win'); setTimeout(() => el.remove(), 330)
@@ -429,7 +463,47 @@ const gname = x => x.k ? SUITNAME[x.k] + (x.ouvert ? ' Ouvert' : '') + ' ' : ''
 const helpText = h => h.fail ? 'Reizhilfe gerade nicht da' : !h.skat && !h.hand ? 'Reizhilfe: lieber passen' : [h.skat && `${gname(h.skat) || 'Dein Blatt '}bis ${h.skat.bis}`, h.hand && `${h.skat ? '' : 'nur '}aus der Hand: ${gname(h.hand)}bis ${h.hand.bis}`].filter(Boolean).join('<br>').replace(/^n/, 'N')
 const btn = (d, t, c = '', off) => `<button class="btn ${c}" data-do="${d}" ${off ? 'disabled' : ''}>${t}</button>`
 const sym = k => suitIcon(k)
+function ruhigeMitte() {
+  const g = G(), me = g.turn === 0 || (g.phase === 'bid' && E.bidder(g) === 0), el = $('#mid'), { land } = L, m = R.mid, bar = [], disc = ['discard', 'declare'].includes(g.phase) && me, klein = R.klein
+  const spielt = ['play', 'done'].includes(g.phase) && !ui.busy; el.style.cssText = spielt ? 'inset:0' : `left:${m.l}px;top:${m.t}px;right:${m.r}px;${disc ? '' : `bottom:${m.b}px`}`; el.className = spielt ? 'spielt' : disc ? 'wahlf' : ''
+  let s = ''
+  if (ui.busy) s = `<div class="titel">${ui.busy}</div>`
+  else if (g.phase === 'bid') {
+    const b = g.bid, v = E.bidValue(g), i = b.i, on = me && !ui.think, ask = b.turn === 'hear', von = Math.max(0, Math.min(E.BIDS.length - 5, i - 1)), wer = E.bidder(g)
+    s = `<div>${on ? b.stage === 3 ? 'Alle passen. Spielst du?' : ask ? nameOf(b.say) + ' reizt dich' : 'Du reizt ' + nameOf(b.hear) : wer === null ? '' : nameOf(wer) + ' überlegt'}</div><div class="big">${v}</div><div class="chips">${E.BIDS.slice(von, von + 5).map(x => `<span class="${x === v ? 'on' : ''}">${x}</span>`).join('')}</div>`
+    if (S.set.help) {
+      const h = ui.help, t = ui.helpFor !== g || h === null ? 'rechnet …' : helpText(h).replace(/^Reizhilfe:? /, '').replace('<br>', ', ')
+      s += `<div class="rhilfe"><span>Reizhilfe:</span> ${t}</div>`; if (R.tisch.h > 285 * R.u) s += `<div class="werte">${[...E.SUITS, 'G'].map(k => `${SUITNAME[k]} ${E.gameValue(g.hands[0], k)}`).join(' · ')}</div>`
+    }
+    bar.push(btn('pass', 'Passen', '', !on), btn('bid', on ? (ask ? `Ja, ${v}${land ? '' : ' halte ich'}` : `${v} sagen`) : 'Moment …', 'm', !on))
+  } else if (g.phase === 'pick' && me) {
+    const h = ui.helpFor === g && S.set.help ? ui.help : null, blind = h?.hand && g.bid.value > (h.skat?.bis || 0)
+    s = `<div class="titel gr">Du spielst!</div><div class="leise">${blind ? `Für ${g.bid.value} reicht dein Blatt wohl nur ${wo('hand', 'aus der Hand')}, also ohne den ${wo('skat', 'Skat')}.` : `Gereizt bis ${g.bid.value}. ${wo('hand', 'Hand')} oder ${wo('skat', 'Skat')}?`}</div><div class="zwei" style="--w:${Math.min(78, R.tisch.h / R.u * (land ? .3 : .26)) * R.u}px">${cardFace('#').repeat(2)}</div>`
+    bar.push(...(blind ? [btn('take', 'Skat aufnehmen'), btn('hand', 'Hand spielen', 'm')] : [btn('hand', 'Hand spielen'), btn('take', 'Skat aufnehmen', 'm')]))
+  } else if (disc) {
+    const hand = g.phase === 'declare', bid = g.bid.value, k = ui.kind, need = 2 - ui.sel.length, over = k && k !== 'N' && E.gameValue(g.hands[0], k, hand) < bid
+    const tile = q => { const v = E.gameValue(g.hands[0], q, hand, q === 'N' && ui.ann.ouvert), low = v < bid, no = q === 'N' && !E.canNull(g, true); return `<button class="tile ${k === q ? 'on' : ''} ${low ? 'low' : ''}" data-kind="${q}" ${no ? 'disabled' : ''}>${SUITNAME[q]}${'GN'.includes(q) ? '' : ' ' + SYM[q]}<small>${v}${low ? `, unter ${bid}` : ''}</small></button>` }
+    const opt = (o, t) => `<button class="opt ${ui.ann[o] ? 'on' : ''}" data-opt="${o}">${t}</button>`, info = hand ? 'Aus der Hand' : over ? `Das reicht nur mit Schneider für ${bid}` : need ? `Noch ${need === 2 ? 'zwei Karten' : 'eine Karte'} drücken` : `Gedrückt: ${E.points(ui.sel)} Augen für dich`
+    s = `<div class="titel">${klein && !land ? (over && !hand ? info : 'Was spielst du?') : 'Was spielst du?'}</div>${klein && !land ? '' : `<div class="${over && !hand ? '' : 'leise'}">${info}</div>`}<div class="tiles" style="--zh:${R.tl}px">${[...E.SUITS.slice().reverse(), 'G', 'N'].map(tile).join('')}</div>`
+    if (k === 'N') s += `<div class="opts">${opt('ouvert', 'Ouvert (offen)')}</div>`; else if (hand && k) s += `<div class="opts">${opt('schneider', 'Schneider')}${opt('schwarz', 'Schwarz')}${opt('ouvert', 'Ouvert')}</div>`
+    const bad = !k || (!hand && need) || (k === 'N' && !E.canNull(g, ui.ann.ouvert))
+    bar.push(btn('declare', !k ? 'Spiel wählen' : !hand && need ? `Noch ${need} drücken` : SUITNAME[k] + ' ansagen', 'm', bad))
+  } else if (spielt) {
+    const c = g.contract, on = me && !ui.hold && g.phase === 'play', l = g.trick[0], free = c.k === 'R', open = c.ouvert && g.declarer !== 0 && g.phase === 'play', t = R.tisch, spiel = `${SUITNAME[c.k]}${'GNR'.includes(c.k) ? '' : ' ' + SYM[c.k]}${c.hand && !free ? ' Hand' : ''}${c.ouvert ? ' Ouvert' : ''}`
+    const wer = free ? 'jeder für sich' : `${g.declarer ? nameOf(g.declarer) + ' spielt' : 'du spielst'}${c.ouvert ? '' : c.schwarz ? ', Schwarz' : c.schneider ? ', Schneider' : ''}`, st = free ? `Deine Stiche ${g.won[0]}` : `${g.contra ? (g.contra > 1 ? 'Re' : 'Kontra') + ' · ' : 'Stiche '}${g.tricks[0]} : ${g.tricks[1]}`
+    const lead = l && E.isTrump(l[1], c.k) ? 'Trumpf' : l && SUITNAME[l[1][0]], ok = on && l ? E.legal(g.hands[0], g.trick, c.k) : [], muss = ok.length < g.hands[0].length || ok.every(x => E.isTrump(x, c.k) === E.isTrump(l[1], c.k) && (E.isTrump(x, c.k) || x[0] === l[1][0]))
+    const hin = ui.hold ? `Stich geht an ${ui.hold.win ? nameOf(ui.hold.win) : 'dich'}` : on ? l ? `${lead} liegt, ${muss ? land ? 'bedienen' : 'du musst bedienen' : land ? 'freie Wahl' : 'du hast freie Wahl'}` : 'Du kommst raus' : '', mx = t.x + t.w / 2
+    s = land ? `<div class="mitte" style="left:${mx}px;top:${open ? R.mitte - 5 * R.u : R.mitte}px"><b>${spiel}</b> <span>${wer}, ${st}</span></div>${open ? '' : `<div class="hin" style="left:${mx}px;top:${R.hin}px">${hin}</div>`}`
+      : open ? `<div class="hin" style="left:${mx}px;top:${t.y + 17 * R.u}px">${spiel}</div>${t.h < 230 * R.u ? '' : `<div class="hin" style="left:${mx}px;top:${R.hin}px">${hin || st}</div>`}`
+      : `<div class="mitte" style="left:${mx}px;top:${R.mitte}px"><b class="${spiel.length > 13 ? 'eng' : ''}">${spiel}</b><span>${wer}</span><span>${st}</span></div><div class="hin" style="left:${mx}px;top:${R.hin}px">${hin}</div>`
+    const x = ui.sel[0]
+    bar.push(on && M().rules?.contra && E.canContra(g, 0) ? btn('kontra', 'Kontra') : btn('last', 'Letzter Stich', '', !g.last), btn('play', x ? `${SYM[x[0]]} ${label(x)} spielen` : on ? 'Karte wählen' : ui.hold ? 'Weiter' : 'Moment …', 'm', !(on && x) && !ui.hold))
+  } else if (g.phase !== 'passed') s = `<div class="titel">${nameOf(g.turn)} ${g.phase === 'pick' ? 'bekommt das Spiel' : 'drückt zwei Karten'} …</div>`
+  if (el.innerHTML !== s) el.innerHTML = s
+  const b = $('#bar'), p = R.bar; b.style.cssText = land ? `right:${p.r}px;width:${p.w}px;bottom:${p.b}px` : `left:${p.l}px;right:${p.r}px;bottom:${p.b}px;--bh:${p.h}px;grid-template-columns:${bar.length > 1 ? '32% 1fr' : '1fr'}`; b.innerHTML = bar.join('')
+}
 function middle() {
+  if (ruhig()) return ruhigeMitte()
   const g = G(), me = g.turn === 0 || (g.phase === 'bid' && E.bidder(g) === 0), el = $('#mid'), { land } = L, m = R.mid, bar = []
   el.style.cssText = `left:${m.l}px;top:${m.t}px;right:${m.r}px;bottom:${m.b}px`; el.className = 'on-dark'
   const room = L.H - m.t - m.b, small = room < 250 * L.u
@@ -478,8 +552,26 @@ function middle() {
   b.innerHTML = bar.join('')
 }
 
+// Startseite im ruhigen Aussehen: Tisch mit Namen, drei Zeilen zum Weitertippen, ein grosser Knopf
+function ruhigerStart(el) {
+  const m = M(), pk = S.set.spiel === 'poker', on = m && !m.over, icon = (d, t, p) => `<button class="ic" data-do="${d}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg></button>`, tab = (k, t, an) => `<button data-do="${k}" role="tab" aria-selected="${an}" class="${an ? 'on' : ''}">${t}</button>`, lnk = (d, t) => `<button data-do="${d}">${t}</button>`
+  const leute = on ? m.namen : S.namen.slice(0, 2), LEN = [3, 12, 24, 36], zeile = (a, l, w) => `<button ${a} aria-label="${l}: ${w}, antippen zum Ändern"><span>${l}</span><b class="lvl">${w}</b></button>`
+  const load = brain.state === 'loading' ? `<div class="lade">Die Skat-KI wird geladen: ${Math.round(brain.progress * 100)} %<div class="meter"><i style="width:${brain.progress * 100}%"></i></div></div>` : brain.state === 'failed' ? '<div class="lade">Die Skat-KI ließ sich nicht laden. Bis dahin spielen alle nach einfachen Regeln. <button data-do="reload">Noch mal laden</button></div>' : ''
+  const teile = pk ? P.startTeile() : {
+    tisch: starttisch(leute.map(n => [n]), [cardFace('CJ'), cardFace('SA')], 1), links: [['rules', 'Hausregeln'], ['looks', 'Aussehen'], ['how', 'Bedienung'], ['words', 'Begriffe']],
+    zeilen: (on ? m.seats.slice(1) : S.opp).map((f, i) => zeile(`data-lvl="${f}"`, leute[i], LNAME[S.level[f]])).join('') + zeile(`data-set="len" data-val="${LEN[(LEN.indexOf(S.set.len) + 1) % 4]}"`, on ? 'Nächste Partie' : 'Partie', S.set.len + ' Spiele'),
+    knopf: on ? `<div class="weiter">${btn('resume', `Weiterspielen<small>Spiel ${m.n} von ${m.len}</small>`, 'm')}${btn('new', 'Neu')}</div>` : btn('new', 'Skat spielen', 'm')
+  }
+  const hinweis = S.set.neu ? '<div class="blase" role="status"><b>Neues Aussehen</b>Farbe und Karten änderst du hier.</div>' : ''
+  const html = `<div class="st ${L.land ? 'quer' : ''}"><div class="oben"><div class="wahl" role="tablist" aria-label="Spiel">${tab('skat', 'Skat', !pk)}${tab('poker', 'Poker', pk)}</div><div class="icons">${icon('stats', 'Statistik', '<path d="M6 19v-6M12 19V5M18 19v-9"/>')}${icon('prefs', 'Einstellungen', '<path d="M4 8h8M18 8h2M4 16h2M12 16h8"/><circle cx="15" cy="8" r="2.500"/><circle cx="9" cy="16" r="2.500"/>')}</div></div>
+    ${teile.tisch}<div class="unten"><div class="opt3">${teile.zeilen}</div><div class="spiele">${teile.knopf}</div><div class="lnk">${teile.links.map(([d, t]) => d === 'looks' ? `<span>${lnk(d, t)}${hinweis}</span>` : lnk(d, t)).join('')}</div></div>
+    <div class="fuss">${pk ? '' : load}<button data-do="about">${neuer ? 'Neue Version ist da' : `Über das Spiel, Version ${VERSION}`}</button>${install ? '<button data-do="install">Auf den Startbildschirm legen</button>' : ''}</div></div>`
+  if (el._r !== html) { el._r = html; el.style.cssText = ''; delete el.dataset.eng; const f = document.activeElement?.closest?.('#start') && [...el.querySelectorAll('button')].indexOf(document.activeElement); el.innerHTML = html; if (f >= 0) el.querySelectorAll('button')[f]?.focus() }
+  if (!start.on) { start.on = true; el.classList.add('ein'); setTimeout(() => el.classList.remove('ein'), 900) }
+}
 function start() {
   const el = $('#start'); el.hidden = ui.view !== 'start'; if (el.hidden) { start.on = false; return }
+  if (ruhig()) return ruhigerStart(el)
   const { W, H, land, safe } = L, sideways = land && H <= 560, w = sideways ? W * .46 : W, fw = Math.min(w, 560) / 3, m = M()
   const kb = Object.keys(FIG).find(f => !S.opp.includes(f)), order = S.set.spiel === 'poker' ? ['mia', 'otto', 'lena'] : [S.opp[0], kb, S.opp[1]]
   const load = brain.state === 'loading' ? `<div><div class="note" style="margin-bottom:5px">Die Skat-KI wird geladen: ${Math.round(brain.progress * 100)} %</div><div class="meter"><i style="width:${brain.progress * 100}%"></i></div></div>` : brain.state === 'failed' ? '<div class="note">Die Skat-KI ließ sich nicht laden. Bis dahin spielen alle nach einfachen Regeln. <button data-do="reload" style="text-decoration:underline;min-height:44px">Noch mal laden</button></div>' : ''
@@ -491,7 +583,7 @@ function start() {
   const tabs = `<div class="wahl" role="tablist" aria-label="Spiel">${tab('skat', 'Skat', '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="11" height="16" rx="2" transform="rotate(-10 8 12)"/><rect x="10" y="4" width="11" height="16" rx="2" transform="rotate(8 15 12)"/></svg>')}${tab('poker', 'Poker', '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.500"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg>')}</div>`
   const skat = () => `<div class="seats">${order.map((f, i) => `<div class="${i === 1 ? 'seat off' : 'seat'}"><button data-swap="${f}" style="width:100%;min-height:44px" aria-label="${FIG[f].name} ${i === 1 ? 'an den Tisch holen' : 'zuschauen lassen'}"><b>${i === 1 ? 'schaut zu' : FIG[f].name}</b><span>${i === 1 ? 'an den Tisch holen' : FIG[f].art}</span></button>${i === 1 ? '' : `<button class="lvl" data-lvl="${f}">${LNAME[S.level[f]]}</button>`}</div>`).join('')}</div>
   <div class="spiele">${on ? `<div class="weiter">${btn('resume', `Weiterspielen<small>Spiel ${m.n} von ${m.len}</small>`, 'm')}${btn('new', 'Neu')}</div>` : btn('new', 'Skat spielen', 'm')}</div>
-  <div class="two three">${btn('rules', 'Hausregeln')}${btn('looks', 'Design')}${btn('how', 'Bedienung')}</div>${load}`, fuss = pk ? P.fuss() : `Eine Partie hat ${S.set.len} Spiele.`
+  <div class="two three">${btn('rules', 'Hausregeln')}${btn('looks', 'Aussehen')}${btn('how', 'Bedienung')}</div>${load}`, fuss = pk ? P.fuss() : `Eine Partie hat ${S.set.len} Spiele.`
   const list = `${tabs}${pk ? P.startHtml() : skat()}
   <div class="note"><span class="lang">${fuss} </span><button data-do="about" style="text-decoration:underline;min-height:44px">${neuer ? 'Neue Version ist da' : `Über das Spiel, Version ${VERSION}`}</button>${install ? ' <button data-do="install" style="text-decoration:underline;min-height:44px">Auf den Startbildschirm legen</button>' : ''}</div>`
   put(st, list, () => list); st.style.height = ''
@@ -499,7 +591,7 @@ function start() {
   for (const k of sideways ? [1, 2] : [0, 1, 2]) { el.dataset.eng = k; need = st.offsetHeight; if (H - need >= least) break }
   const h = sideways ? H : Math.round(Math.max(least, Math.min(H - need, H * .52))), fits = need + (sideways ? 0 : h) <= H + 1; el.style.overflowY = fits ? 'hidden' : 'auto'; if (fits) { el.scrollTop = 0; st.style.height = H - (sideways ? 0 : h) + 'px' }
   const icon = (d, t, p) => `<button class="ic" data-do="${d}" aria-label="${t}" title="${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg></button>`
-  if (put(room, [w, h, order, pk, S.set.look, safe.t, safe.r].join(), () => `${wall(w, h)}${air()}${sign()}<div class="icons">${pk ? '' : icon('words', 'Begriffe', '<path d="M12 6.500C9.500 4.600 6 4.200 3 4.800v13.400c3-.6 6.500-.2 9 1.700 2.500-1.900 6-2.300 9-1.700V4.800c-3-.6-6.500-.2-9 1.700zv13.400"/>')}${icon('stats', 'Statistik', '<path d="M5 20v-7M12 20V4M19 20V9" stroke-width="4"/>')}${icon('prefs', 'Einstellungen', '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3.200M12 18.300v3.200M2.500 12h3.200M18.300 12h3.200M5.300 5.300l2.200 2.200M16.500 16.500l2.200 2.200M5.300 18.700l2.200-2.200M16.500 7.500l2.200-2.200" stroke-width="3"/><circle cx="12" cy="12" r="6.300"/>')}</div><div class="trio" style="top:${h - fw * 1.02 - 30}px">${order.map((f, i) => `<div class="f-${f}" style="transform:scale(${pk ? 1 : i === 1 ? .82 : 1.05});transform-origin:50% 100%">${who(f, i === 1 && !pk ? 'ruhig' : 'froh')}</div>`).join('')}</div><div class="rim" style="left:0;right:0;bottom:0;height:38px"></div>${order.map((f, i) => `<div class="pl" style="left:${w / 2 + (i - 1) * fw}px;bottom:6px">${FIG[f].name}</div>`).join('')}`)) { room.style.height = h + 'px'; keepTime(room) }
+  if (put(room, [w, h, order, pk, S.dev.look, safe.t, safe.r].join(), () => `${wall(w, h)}${air()}${sign()}<div class="icons">${pk ? '' : icon('words', 'Begriffe', '<path d="M12 6.500C9.500 4.600 6 4.200 3 4.800v13.400c3-.6 6.500-.2 9 1.700 2.500-1.900 6-2.300 9-1.700V4.800c-3-.6-6.500-.2-9 1.700zv13.400"/>')}${icon('stats', 'Statistik', '<path d="M5 20v-7M12 20V4M19 20V9" stroke-width="4"/>')}${icon('prefs', 'Einstellungen', '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3.200M12 18.300v3.200M2.500 12h3.200M18.300 12h3.200M5.300 5.300l2.200 2.200M16.500 16.500l2.200 2.200M5.300 18.700l2.200-2.200M16.500 7.500l2.200-2.200" stroke-width="3"/><circle cx="12" cy="12" r="6.300"/>')}</div><div class="trio" style="top:${h - fw * 1.02 - 30}px">${order.map((f, i) => `<div class="f-${f}" style="transform:scale(${pk ? 1 : i === 1 ? .82 : 1.05});transform-origin:50% 100%">${who(f, i === 1 && !pk ? 'ruhig' : 'froh')}</div>`).join('')}</div><div class="rim" style="left:0;right:0;bottom:0;height:38px"></div>${order.map((f, i) => `<div class="pl" style="left:${w / 2 + (i - 1) * fw}px;bottom:6px">${FIG[f].name}</div>`).join('')}`)) { room.style.height = h + 'px'; keepTime(room) }
   if (!start.on) { start.on = true; el.classList.add('ein'); setTimeout(() => el.classList.remove('ein'), 900) }
 }
 
@@ -507,11 +599,12 @@ function start() {
 const mini = (cs, gap) => `<div class="mini on-paper ${gap ? 'gap' : ''}">${cs.map(c => `<div class="c">${cardFace(c)}</div>`).join('')}</div>`
 // Blaetter zeigen das laufende oder ein altes Spiel aus der Liste
 const V = () => ui.past ? ui.past.g : G(), PARTS = { Spiel: 'spiel', Hand: 'hand', Schneider: 'schneider', angesagt: 'angesagt', Schwarz: 'schwarz', Ouvert: 'ouvert' }
-const nm = p => p ? FIG[(ui.past || M()).seats[p]].name : 'Du', sgn = n => n < 0 ? '−' + -n : String(n)
+const nm = p => nameIn(ui.past || M(), p), sgn = n => n < 0 ? '−' + -n : String(n)
 function board(rows) {
   const m = M(), r = m.rows.slice(-rows)
   return `<div class="board"><table><tr><th>Spiel</th>${[0, 1, 2].map(p => `<th>${nm(p)}</th>`).join('')}</tr>${r.map((x, i) => `<tr><td>${m.rows.length - r.length + i + 1} ${SUITNAME[x.k]}${x.x > 1 ? ` ×${x.x}` : ''}</td>${x.s.map(v => `<td>${v ? sgn(v) : ''}</td>`).join('')}</tr>`).join('')}<tr class="sum"><td>Stand</td>${m.sum.map(v => `<td>${sgn(v)}</td>`).join('')}</tr></table></div>`
 }
+const sprueche = r => `<div class="quotes">${(r.quotes || []).map((q, i) => `<div class="quote">${ruhig() ? `<b>${nm(i + 1)}</b>` : who(q.who, q.mood, 'face')}<p>„${q.text}“</p></div>`).join('')}</div>`
 const news = () => (ui.news || []).map(id => `<div class="news"><i>✓</i><span>Neuer Erfolg: <b>${FEATS.find(f => f[0] === id)[1]}</b></span></div>`).join('')
 const HOW = `<div><b>Reizen:</b> „Ja“ hält das Gebot, „Passen“ steigt aus.</div><div><b>Drücken:</b> Zwei Karten antippen, dann das Spiel wählen.</div><div><b>Ausspielen:</b> Antippen hebt die Karte, ein zweiter Tipp spielt sie. Dunkle Karten darfst du gerade nicht legen.</div><div><b>Schneller:</b> Ein Tipp auf den Tisch überspringt die Wartezeit.</div><div><b>Drehen:</b> Du kannst das Handy jederzeit drehen.</div>`
 // Klappliste am Menueknopf. Reicht der Platz darunter nicht, sitzt sie links daneben.
@@ -529,19 +622,19 @@ const SHEETS = {
   hilfe: () => `<div class="pane dark"><h2>So geht’s</h2>${HOW}<div class="two">${btn('words', 'Begriffe')}${btn('rules', 'Hausregeln')}</div>${btn('close', 'Weiterspielen', 'm')}</div>`,
   score: () => `<div class="pane dark"><h2>Spielstand</h2>${M().rows.length ? board(36) : '<div>Noch ist kein Spiel zu Ende.</div>'}${btn('close', 'Zurück', 'm')}</div>`,
   how: () => `<div class="pane dark"><h2>So geht’s</h2>${HOW}${btn('close', 'Alles klar', 'm')}</div>`,
-  about: () => `<div class="pane dark"><h2>Über das Spiel</h2><div class="fassung"><span><b>Version ${VERSION}</b><small>vom ${VERSIONS[0][1]}, ${neuer ? `neu ist Version ${neuer}` : neuer === 0 ? 'das ist die neueste' : 'gerade nicht geprüft'}</small></span>${neuer ? btn('update', 'Aktualisieren', 'm') : btn('version', 'Was ist neu?')}</div><div>Das Spiel läuft ganz auf deinem Gerät. Karten, Züge und Spielstand verlassen es nicht.</div><div>Gegner auf „Automatisch“ merken sich, wie du spielst, und stellen sich auf dich ein, beim Skat und beim Poker. Auch das bleibt nur hier. <button data-do="tear" style="text-decoration:underline;min-height:44px">Gemerktes löschen</button></div><div>Beim Skat nutzen alle Gegner SkatZero, eine freie Skat-KI von Jimboom7 (MIT-Lizenz): „Leicht“ und „Mittel“ gebremst, „Schwer“ mit voller Stärke. „Automatisch“ passt sich dir an.</div><div>Beim Poker spielt ein eigener Bot, alle gleich stark. Es geht nur um Spielchips.</div><div>Alle Bots kennen nur ihre eigenen Karten und das, was offen auf dem Tisch passiert ist.</div><div>Das Design Kanzlerrunde ist Satire: gezeichnete Figuren, alle Sprüche frei erfunden.</div><a href="LICENSES.txt" style="color:#ffe3a0;padding:10px 0">Lizenztexte</a>${btn('close', 'Zurück', 'm')}</div>`,
+  about: () => `<div class="pane dark"><h2>Über das Spiel</h2><div class="fassung"><span><b>Version ${VERSION}</b><small>vom ${VERSIONS[0][1]}, ${neuer ? `neu ist Version ${neuer}` : neuer === 0 ? 'das ist die neueste' : 'gerade nicht geprüft'}</small></span>${neuer ? btn('update', 'Aktualisieren', 'm') : btn('version', 'Was ist neu?')}</div><div>Das Spiel läuft ganz auf deinem Gerät. Karten, Züge und Spielstand verlassen es nicht.</div><div>Gegner auf „Automatisch“ merken sich, wie du spielst, und stellen sich auf dich ein, beim Skat und beim Poker. Auch das bleibt nur hier. <button data-do="tear" style="text-decoration:underline;min-height:44px">Gemerktes löschen</button></div><div>Beim Skat nutzen alle Gegner SkatZero, eine freie Skat-KI von Jimboom7 (MIT-Lizenz): „Leicht“ und „Mittel“ gebremst, „Schwer“ mit voller Stärke. „Automatisch“ passt sich dir an.</div><div>Beim Poker spielt ein eigener Bot, alle gleich stark. Es geht nur um Spielchips.</div><div>Alle Bots kennen nur ihre eigenen Karten und das, was offen auf dem Tisch passiert ist.</div><a href="LICENSES.txt" style="color:inherit;padding:10px 0">Lizenztexte</a>${btn('close', 'Zurück', 'm')}</div>`,
   code: () => `<div class="pane dark"><h2>Code</h2><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" aria-label="Code">${ui.wrong ? '<div>Der Code stimmt nicht.</div>' : ''}<div class="two">${btn('about', 'Zurück')}${btn('unlock', 'Öffnen', 'm')}</div></div>`,
   dev() {
     const d = S.dev, tg = (l, n, key) => `<button class="row ${d[key] ? 'on' : ''}" data-dev="${key}" aria-pressed="${d[key]}"><span>${l}<small>${n}</small></span><i class="tg"></i></button>`
     const range = (key, l) => `<label class="regler"><span>${l}: <b>${d[key]}</b></span><input type="range" min="0" max="100" value="${d[key]}" data-range="${key}"></label>`
-    return `<div class="pane pap"><h2>Testmodus</h2>${range('level', 'Niveau der Tipps und des Autopiloten')}${tg('Tipps zeigen', 'Markiert im Spiel, was du drücken sollst', 'tip')}${tg('Autopilot', 'Spielt für dich, auch das nächste Spiel', 'auto')}<div><div class="lab">Tempo</div><div class="seg">${[[1, 'Normal'], [3, '3-fach'], [10, '10-fach'], [0, 'Sofort']].map(([v, t]) => `<button class="${d.speed === v ? 'on' : ''}" data-speed="${v}">${t}</button>`).join('')}</div></div>${tg('Gegner fest einstellen', 'Sonst passen sie sich an wie immer', 'fix')}${d.fix ? range('opp', 'Stärke der Gegner') : ''}${tg('Spiele zählen mit', 'Für Statistik, Liste und Einschätzung', 'count')}${btn('lauf', 'Testlauf: viele Spiele auf einmal')}<div class="two">${btn('devoff', 'Ausschalten')}${btn('close', 'Fertig', 'm')}</div></div>`
+    return `<div class="pane pap"><h2>Testmodus</h2><div><div class="lab">Alte Designs, nur hier</div><div class="altd">${[['', 'Aus'], ...LOOKS].map(([k, t]) => `<button class="${d.look === k ? 'on' : ''}" data-alt="${k}" aria-pressed="${d.look === k}">${t}</button>`).join('')}</div><div class="note" style="margin-top:8px">Kanzlerrunde ist Satire: gezeichnete Figuren, alle Sprüche frei erfunden.</div></div>${range('level', 'Niveau der Tipps und des Autopiloten')}${tg('Tipps zeigen', 'Markiert im Spiel, was du drücken sollst', 'tip')}${tg('Autopilot', 'Spielt für dich, auch das nächste Spiel', 'auto')}<div><div class="lab">Tempo</div><div class="seg">${[[1, 'Normal'], [3, '3-fach'], [10, '10-fach'], [0, 'Sofort']].map(([v, t]) => `<button class="${d.speed === v ? 'on' : ''}" data-speed="${v}">${t}</button>`).join('')}</div></div>${tg('Gegner fest einstellen', 'Sonst passen sie sich an wie immer', 'fix')}${d.fix ? range('opp', 'Stärke der Gegner') : ''}${tg('Spiele zählen mit', 'Für Statistik, Liste und Einschätzung', 'count')}${btn('lauf', 'Testlauf: viele Spiele auf einmal')}<div class="two">${btn('devoff', 'Ausschalten')}${btn('close', 'Fertig', 'm')}</div></div>`
   },
   lauf() {
     const d = S.dev, b = S.notes.bot, r = lastRun(), busy = lauf.state !== 'idle', pc = (x, n) => n ? Math.round(x / n * 100) + ' %' : '–', num = x => sgn(Math.round(x * 10) / 10).replace('.', ',')
-    const top = `<h2>Testlauf</h2><div>Der Autopilot spielt auf Niveau ${d.level} gegen ${S.opp.map(f => FIG[f].name).join(' und ')}, ${d.fix ? `fest auf Stärke ${d.opp}` : `Stärke wie gerade bei dir (allein ${Math.round(b.solo)}, Gegenspiel ${Math.round(b.def)})`}. Ohne Kontra, Bock und Ramsch.</div>`
+    const top = `<h2>Testlauf</h2><div>Der Autopilot spielt auf Niveau ${d.level} gegen ${S.opp.map(platzName).join(' und ')}, ${d.fix ? `fest auf Stärke ${d.opp}` : `Stärke wie gerade bei dir (allein ${Math.round(b.solo)}, Gegenspiel ${Math.round(b.def)})`}. Ohne Kontra, Bock und Ramsch.</div>`
     if (busy) return `<div class="pane dark">${top}<div class="lauf"><b>${lauf.done}</b> Spiele fertig</div><div class="note">${lauf.state === 'load' ? 'Die Skat-KI wird mehrfach geladen …' : `Noch ${lauf.left} Sekunden, ${lauf.workers} Tische gleichzeitig`}</div><div class="meter"><i style="width:${lauf.state === 'run' ? 100 - lauf.left / d.mins / .6 : 0}%"></i></div><div class="note">Lass die App so lange offen.</div>${btn('laufstop', 'Jetzt auswerten', 'm', lauf.state === 'load')}</div>`
     const seg = `<div class="pap" style="padding:3px"><div class="seg">${[[1, '1 Minute'], [3, '3 Minuten']].map(([v, t]) => `<button class="${d.mins === v ? 'on' : ''}" data-mins="${v}">${t}</button>`).join('')}</div></div>`
-    const res = r ? `<div class="board lauftab"><table><tr><th>${r.s.n} Spiele</th><th>Auto</th>${[1, 2].map(p => `<th>${FIG[r.o.seats[p]].name}</th>`).join('')}</tr>${[['Allein', w => pc(w.solo, r.s.n)], ['davon gew.', w => pc(w.won, w.solo)], ['Gegenspiel gew.', w => pc(w.held, w.def)], ['Punkte je Spiel', w => num(w.points)], ['Seeger-Fabian', w => num(w.seeger)]].map(([t, f]) => `<tr><td>${t}</td>${r.s.who.map(w => `<td>${f(w)}</td>`).join('')}</tr>`).join('')}</table></div>
+    const res = r ? `<div class="board lauftab"><table><tr><th>${r.s.n} Spiele</th><th>Auto</th>${[1, 2].map(p => `<th>${platzName(r.o.seats[p])}</th>`).join('')}</tr>${[['Allein', w => pc(w.solo, r.s.n)], ['davon gew.', w => pc(w.won, w.solo)], ['Gegenspiel gew.', w => pc(w.held, w.def)], ['Punkte je Spiel', w => num(w.points)], ['Seeger-Fabian', w => num(w.seeger)]].map(([t, f]) => `<tr><td>${t}</td>${r.s.who.map(w => `<td>${f(w)}</td>`).join('')}</tr>`).join('')}</table></div>
       <div>Niveau ${r.o.lv} gegen ${r.o.bs === r.o.bd ? r.o.bs : `${r.o.bs}/${r.o.bd}`}: Der Autopilot gewinnt etwa <b>${pc(r.s.p12, 1)}</b> der Partien mit 12 Spielen und <b>${pc(r.s.p36, 1)}</b> mit 36.${r.s.n < 100 ? ' Bei so wenigen Spielen ist das nur grob.' : ''}</div>
       <div><div class="lab">Zahlencode mit allen Spielen (${d.code.length} Ziffern)</div><textarea id="zahlen" readonly rows="3" aria-label="Zahlencode">${d.code}</textarea><div id="kopiert" class="note" role="status">${ui.copied || ''}</div></div>${btn('laufcopy', 'Zahlencode kopieren', 'm')}` : ''
     return `<div class="pane dark">${top}${ui.runFail ? `<div>${ui.runFail}</div>` : ''}${seg}${btn('laufstart', r ? 'Neuer Testlauf' : 'Testlauf starten', r ? '' : 'm')}${res}${btn('dev', 'Zurück')}</div>`
@@ -554,10 +647,10 @@ const SHEETS = {
     const o = S.set, seg = (l, key, a) => `<div><div class="lab">${l}</div><div class="seg">${a.map(([v, t]) => `<button class="${o[key] === v ? 'on' : ''}" data-set="${key}" data-val='${JSON.stringify(v)}'>${t}</button>`).join('')}</div></div>`
     const tg = (l, n, key) => `<button class="row ${o[key] ? 'on' : ''}" data-set="${key}" data-val="${!o[key]}" aria-pressed="${o[key]}"><span>${l}<small>${n}</small></span><i class="tg"></i></button>`
     if (which === 'rules') return `<div class="pane pap"><div><h2>Hausregeln</h2><div class="hand" style="color:var(--red)">An diesem Tisch gilt:</div></div>${seg('Länge der Partie', 'len', [[3, '3'], [12, '12'], [24, '24'], [36, '36 Spiele']])}${seg('Abrechnung ' + wo('seeger', 'Was ist das?'), 'seeger', [[false, 'Einfach'], [true, 'Seeger-Fabian']])}${seg('Kontra und Re ' + wo('kontra', 'Was ist das?'), 'contra', [[false, 'Aus'], [true, 'Erlaubt']])}${seg('Bockrunden ' + wo('bock', 'Was ist das?'), 'bock', [[false, 'Aus'], [true, 'An']])}${seg('Ramsch ' + wo('ramsch', 'Was ist das?'), 'ramsch', [[0, 'Aus'], [1, 'Wenn alle passen'], ...(o.bock ? [[2, 'Auch nach Bock']] : [])])}${o.bock && o.ramsch === 2 ? '<div style="color:#6b5038">Nach jeder Bockrunde folgen drei Spiele Ramsch.</div>' : ''}${M() && !M().over ? '<div style="color:#6b5038">Änderungen gelten ab der nächsten Partie.</div>' : ''}${btn('close', 'Fertig', 'm')}</div>`
-    return `<div class="pane pap"><h2>Einstellungen</h2>${seg('Blatt', 'four', [[false, 'Zweifarbig'], [true, 'Vierfarbig']])}${pokern() ? P.helpRow() + P.neuRow() : tg('Reizhilfe', 'Zeigt, wie weit dein Blatt trägt', 'help') + tg('Augen mitzählen', 'Zeigt den Stand während des Spiels', 'eyes') + tg('Ein Tipp genügt', 'Karte fliegt sofort auf den Tisch', 'one')}${tg('Töne', 'Leise Kartengeräusche', 'sound')}${tg('Vibration', 'Kurz, wenn du dran bist', 'buzz')}${tg('Ruhiger Modus', 'Ohne Sprüche und Wackeln', 'calm')}${ui.view === 'start' ? '' : `<div class="two">${btn('looks', 'Design')}${btn('full', 'Vollbild')}</div>`}${btn('close', 'Fertig', 'm')}</div>`
+    return `<div class="pane pap"><h2>Einstellungen</h2><button class="row" data-do="looks"><span>Aussehen<small>Farbe und Karten</small></span><i class="pfeil"></i></button>${pokern() ? P.helpRow() + P.neuRow() : tg('Reizhilfe', 'Zeigt, wie weit dein Blatt trägt', 'help') + tg('Augen mitzählen', 'Zeigt den Stand während des Spiels', 'eyes') + tg('Ein Tipp genügt', 'Karte fliegt sofort auf den Tisch', 'one')}${tg('Töne', 'Leise Kartengeräusche', 'sound')}${tg('Vibration', 'Kurz, wenn du dran bist', 'buzz')}${tg('Ruhiger Modus', 'Ohne Sprüche und Wackeln', 'calm')}${ui.view === 'start' ? '' : btn('full', 'Vollbild')}${btn('close', 'Fertig', 'm')}</div>`
   },
   last() { const l = G().last; return `<div class="pane dark"><h2>Letzter Stich</h2><div class="trk">${l.cards.map(([p, c]) => `<div>${cardFace(c)}${nm(p)}</div>`).join('')}</div><div>Ging an ${l.win ? nameOf(l.win) : 'dich'}: ${E.points(l.cards.map(t => t[1]))} Augen.</div>${btn('close', 'Zurück', 'm')}</div>` },
-  quit: () => `<div class="pane dark"><h2>Neue Partie?</h2><div>Die laufende Partie geht dabei verloren.</div><div class="two">${btn('close', 'Abbrechen')}${btn('fresh', 'Neu anfangen', 'm')}</div></div>`,
+  quit: () => `<div class="pane dark"><h2>Neue Partie?</h2><div>Die laufende Partie geht dabei verloren.</div><div class="two">${btn('close', 'Abbrechen', 'm')}${btn('fresh', 'Neu anfangen', 'weg')}</div></div>`,
   wait: () => `<div class="pane dark"><h2>Gleich geht’s los</h2><div>Beim ersten Mal lädt die Skat-KI einmalig rund 23 MB: ${Math.round(brain.progress * 100)} %</div><div class="meter"><i style="width:${brain.progress * 100}%"></i></div>${btn('nowait', 'Sofort anfangen, erst mal einfacher')}</div>`,
   hands() { const g = V(); return `<div class="pane dark ${L.land ? 'wide' : ''}"><h2>Alle Karten</h2><div class="hands">${[0, 1, 2].map(p => `<div><div class="lab">${nm(p)}</div>${mini(E.sortHand(g.dealt[p], g.contract.k))}</div>`).join('')}<div style="display:flex;gap:26px;flex-wrap:wrap"><div><div class="lab">Skat vom Geben</div>${mini(g.contract.hand ? g.skat : g.found, 1)}</div>${g.contract.hand ? '' : `<div><div class="lab">Gedrückt</div>${mini(g.skat, 1)}</div>`}</div></div>${btn('result', 'Zurück', 'm')}</div>` },
   result() {
@@ -570,13 +663,13 @@ const SHEETS = {
     if (g.contra) calc += `<div>${g.contra > 1 ? 'Kontra und Re: mal 4' : 'Kontra: mal 2'}</div>`
     if (g.bock) calc += '<div>Bockrunde: mal 2</div>'
     if (m.seeger) calc += `<div>${wo('seeger', 'Seeger-Fabian')}: ${r.won ? '50 dazu' : '50 ab, je 40 für die Gegner'}</div>`
-    const left = `<div class="res"><div><h2>${head}</h2><div style="font-weight:600;font-size:1.05rem;margin-top:5px">${sub}</div></div><div class="pap calc"><div><span class="hand" style="color:var(--red)">So wird gerechnet</span>${calc}</div><strong style="${r.won ? '' : 'color:var(--red)'}">${sgn(r.score)}</strong></div><div class="quotes">${(r.quotes || []).map(q => `<div class="quote">${who(q.who, q.mood, 'face')}<p>„${q.text}“</p></div>`).join('')}</div></div>`
+    const left = `<div class="res"><div><h2>${head}</h2><div style="font-weight:600;font-size:1.05rem;margin-top:5px">${sub}</div></div><div class="pap calc"><div><span class="hand" style="color:var(--red)">So wird gerechnet</span>${calc}</div><strong style="${r.won ? '' : 'color:var(--red)'}">${sgn(r.score)}</strong></div>${sprueche(r)}</div>`
     return `<div class="pane dark wide"><div class="res ${L.land ? 'wide' : ''}">${left}<div class="res">${board(L.land ? 3 : 5)}${r.bock ? `<div class="news"><i>×2</i><span>${wo('bock', 'Bockrunde')}! Die nächsten drei Spiele zählen doppelt.</span></div>` : ''}${news()}<div class="two">${btn('hands', 'Alle Karten')}${btn('review', 'Spielanalyse')}</div><div style="display:grid">${btn('next', m.n >= m.len ? 'Endstand' : `Spiel ${m.n + 1} geben`, 'm')}</div></div></div></div>`
   },
   ramsch() {
     const g = G(), m = M(), r = g.result, s = r.scores, you = s[0], who_ = [0, 1, 2].filter(p => s[p] < 0), head = r.march ? (you > 0 ? 'Durchmarsch!' : `Durchmarsch für ${nm(s.findIndex(x => x > 0))}`) : you < 0 ? 'Ramsch verloren' : 'Gut weggeduckt!'
     const calc = r.march ? '<p>Alle zehn Stiche: 120 gut</p>' : `<p>${who_.map(nm).join(' und ')} ${who_.length > 1 || who_[0] === 0 ? (who_.includes(0) && who_.length === 1 ? 'hast' : 'haben') : 'hat'} die meisten Augen: ${Math.max(...r.eyes3)}</p>${r.virgin ? '<div>Jemand blieb ohne Stich: mal 2</div>' : ''}`
-    const left = `<div class="res"><div><h2>${head}</h2><div style="font-weight:600;font-size:1.05rem;margin-top:5px">Augen: ${[0, 1, 2].map(p => `${nm(p)} ${r.eyes3[p]}`).join(', ')}.</div></div><div class="pap calc"><div><span class="hand" style="color:var(--red)">So wird gerechnet</span>${calc}${g.bock ? '<div>Bockrunde: mal 2</div>' : ''}</div><strong style="${you < 0 ? 'color:var(--red)' : ''}">${sgn(you)}</strong></div><div class="quotes">${(r.quotes || []).map(q => `<div class="quote">${who(q.who, q.mood, 'face')}<p>„${q.text}“</p></div>`).join('')}</div></div>`
+    const left = `<div class="res"><div><h2>${head}</h2><div style="font-weight:600;font-size:1.05rem;margin-top:5px">Augen: ${[0, 1, 2].map(p => `${nm(p)} ${r.eyes3[p]}`).join(', ')}.</div></div><div class="pap calc"><div><span class="hand" style="color:var(--red)">So wird gerechnet</span>${calc}${g.bock ? '<div>Bockrunde: mal 2</div>' : ''}</div><strong style="${you < 0 ? 'color:var(--red)' : ''}">${sgn(you)}</strong></div>${sprueche(r)}</div>`
     return `<div class="pane dark wide"><div class="res ${L.land ? 'wide' : ''}">${left}<div class="res">${board(L.land ? 3 : 5)}${news()}<div style="display:grid">${btn('hands', 'Alle Karten')}</div><div style="display:grid">${btn('next', m.n >= m.len ? 'Endstand' : `Spiel ${m.n + 1} geben`, 'm')}</div></div></div></div>`
   },
   coach() {
@@ -588,7 +681,7 @@ const SHEETS = {
     return `<div class="pane dark ${L.land ? 'wide' : ''}"><div class="res ${L.land ? 'wide' : ''}"><div class="res">${head}${tip}</div><div class="res">${rows}<div class="note" style="text-align:left">Schätzung der Skat-KI über viele mögliche Skats, nur mit diesen zehn Karten. „Bis“ heißt: So weit lohnt sich das Reizen.</div></div></div>${back}</div>`
   },
   // Liste der letzten Spiele und ein einzelnes davon
-  history: () => `<div class="pane dark ${L.land ? 'wide' : ''}"><h2>Letzte Spiele</h2>${LOG.length ? `<div class="liste">${LOG.map((x, i) => { const g = x.g, k = g.contract.k; return `<button data-past="${i}"><span><b>${k === 'R' ? 'Ramsch' : `${g.declarer ? FIG[x.seats[g.declarer]].name : 'Du'}: ${gameName(g.contract)}`}</b><small>${new Date(x.t).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></span><em>${sgn(x.p)}</em><span class="blatt">${E.sortHand(g.dealt[0], k).map(c => `<i class="t${c[0]}">${SYM[c[0]]}${label(c)}</i>`).join('')}</span></button>` }).reverse().join('')}</div>` : '<div>Ab jetzt landet hier jedes fertige Spiel, bis zu 100.</div>'}${btn('stats', 'Zurück', 'm')}</div>`,
+  history: () => `<div class="pane dark ${L.land ? 'wide' : ''}"><h2>Letzte Spiele</h2>${LOG.length ? `<div class="liste">${LOG.map((x, i) => { const g = x.g, k = g.contract.k; return `<button data-past="${i}"><span><b>${k === 'R' ? 'Ramsch' : `${nameIn(x, g.declarer)}: ${gameName(g.contract)}`}</b><small>${new Date(x.t).toLocaleString('de-DE', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</small></span><em>${sgn(x.p)}</em><span class="blatt">${E.sortHand(g.dealt[0], k).map(c => `<i class="t${c[0]}">${SYM[c[0]]}${label(c)}</i>`).join('')}</span></button>` }).reverse().join('')}</div>` : '<div>Ab jetzt landet hier jedes fertige Spiel, bis zu 100.</div>'}${btn('stats', 'Zurück', 'm')}</div>`,
   past() {
     const x = ui.past, g = x.g, r = g.result, d = g.declarer, R_ = r.k === 'R'
     return `<div class="pane dark"><h2>${R_ ? 'Ramsch' : `${nm(d)}: ${gameName(g.contract)}`}</h2><div style="font-weight:600">${R_ ? `Augen: ${[0, 1, 2].map(p => `${nm(p)} ${r.eyes3[p]}`).join(', ')}` : `${r.won ? 'Gewonnen' : 'Verloren'}${r.over ? ', überreizt' : ''}${r.eyes ? ` mit ${r.eyes[0]} zu ${r.eyes[1]} Augen` : ''}, gereizt bis ${r.bid}.`} Für dich: ${sgn(x.p)} Punkte.</div>${mini(E.sortHand(g.dealt[0], r.k))}<div class="two">${btn('hands', 'Alle Karten')}${R_ ? '' : btn('review', 'Spielanalyse')}</div>${btn('history', 'Zurück', 'm')}</div>`
@@ -615,19 +708,24 @@ const SHEETS = {
       <div><div class="lab">Erfolge: ${Object.keys(s.got).length} von ${FEATS.length}</div><div class="feats">${FEATS.map(([id, t, x]) => `<div class="${s.got[id] ? 'got' : ''}"><i>${s.got[id] ? '✓' : ''}</i><span><b>${t}</b><br>${x}</span></div>`).join('')}</div></div></div>
       <div class="note" style="text-align:left">Alles bleibt nur auf diesem Gerät.</div>${btn('history', 'Letzte Spiele')}${btn('close', 'Zurück', 'm')}<button data-do="wipe" class="note" style="text-decoration:underline;min-height:44px">Statistik zurücksetzen</button></div>`
   },
-  // Versteckt: fuenfmal auf die Figuren der Startseite tippen
+  // Versteckt: fuenfmal auf den Tisch der Startseite tippen, nicht auf ein Namensschild
   notes() {
     const s = S.notes, { list, bid } = read(s), big = (n, t) => `<div><b style="color:var(--red)">${n}</b>${t}</div>`
     return `<div class="pane pap ${L.land ? 'wide' : ''}"><div><h2>Notizbuch</h2><div class="hand" style="color:var(--red);margin-top:3px">${s.games ? `${s.games} ${s.games === 1 ? 'Spiel' : 'Spiele'} mitgeschrieben` : 'Noch leer'}</div></div>
       <div class="figs">${big(niveau(s), 'Niveau')}${big(niveau(s, 'solo'), 'als Alleinspieler')}${big(niveau(s, 'def'), 'im Gegenspiel')}${big(Math.round((s.bot.solo + s.bot.def) / 2), 'Gegner jetzt')}${big(Math.round(s.bot.solo), 'wenn du allein spielst')}${big(Math.round(s.bot.def), 'wenn du Gegenspieler bist')}</div>
       <div class="marks">${list.map(a => `<div><span>${a.name}</span><em class="${a.r >= .06 ? 'bad' : a.r < .02 ? 'good' : ''}">${a.mark}</em></div>`).join('')}${bid ? `<div><span>${bid}</span></div>` : ''}</div>${btn('close', 'Zurück', 'm')}</div>`
   },
-  looks: () => `<div class="pane dark"><h2>Design</h2><div class="looks">${LOOKS.map(([k, t, x]) => { const P = pack(k); return `<button class="look ${S.set.look === k ? 'on' : ''}" data-set="look" data-val='"${k}"' aria-pressed="${S.set.look === k}"><div class="bild">${wall(320, 150, P)}<div>${['lena', 'mia', 'otto'].map(f => who(f, 'froh', '', '', P)).join('')}</div></div><b>${t}</b><small>${x}</small></button>` }).join('')}</div><div class="note">Kanzlerrunde ist Satire: gezeichnete Figuren, alle Sprüche frei erfunden.</div>${btn('close', 'Fertig', 'm')}</div>`,
-  tear: () => `<div class="pane dark"><h2>Gemerktes löschen?</h2><div>Die Gegner lernen dich dann neu kennen. Spielstand und Statistik bleiben.</div><div class="two">${btn('about', 'Abbrechen')}${btn('torn', 'Löschen', 'm')}</div></div>`,
-  wipe: () => `<div class="pane dark"><h2>Wirklich zurücksetzen?</h2><div>Alle Zahlen, Erfolge und die Liste der letzten Spiele gehen verloren. Die laufende Partie bleibt.</div><div class="two">${btn('stats', 'Abbrechen')}${btn('wiped', 'Zurücksetzen', 'm')}</div></div>`,
+  looks() {
+    const o = S.set, k = ['SA', 'HK'], ein = (key, v, an, t) => `<button class="${an ? 'on' : ''}" data-set="${key}" data-val='${JSON.stringify(v)}' aria-pressed="${an}">${t}</button>`, z = (a, b) => `<i class="s">♠</i><i class="h">♥</i><i class="${a}">♦</i><i class="${b}">♣</i>`
+    return `<div class="pane dark aus"><h2>Aussehen</h2>${ruhig() ? '' : '<div>Gerade ist im Testmodus ein altes Design an. Farbe und helle oder dunkle Karten siehst du erst ohne es.</div>'}<div><div class="lab">Farbe</div><div class="farben">${Object.entries(FARBEN).map(([f, x]) => ein('farbe', f, o.farbe === f, `<i style="background:${x.bg};--ft:${x.tb};--fl:${x.tl};--fk:${x.dk};--fi:${x.ink}"><s></s>${ruhigeKarte('SA', o.dunkel ? 'dunkel' : 'hell')}</i>${x.name}`)).join('')}</div></div>
+      <div><div class="lab">Karten</div><div class="kart">${[[false, 'Hell'], [true, 'Dunkel']].map(([v, t]) => ein('dunkel', v, o.dunkel === v, `<div>${k.map(c => ruhigeKarte(c, v ? 'dunkel' : 'hell')).join('')}</div>${t}`)).join('')}</div></div>
+      <div><div class="lab">Kartenfarben</div><div class="kfw">${[[false, 'Zweifarbig', 'h', 's'], [true, 'Vierfarbig', 'd4', 'c4']].map(([v, t, a, b]) => ein('four', v, o.four === v, `<span class="kf">${z(a, b)}</span>${t}`)).join('')}</div></div>${btn('close', 'Fertig', 'm')}</div>`
+  },
+  tear: () => `<div class="pane dark"><h2>Gemerktes löschen?</h2><div>Die Gegner lernen dich dann neu kennen. Spielstand und Statistik bleiben.</div><div class="two">${btn('about', 'Abbrechen', 'm')}${btn('torn', 'Löschen', 'weg')}</div></div>`,
+  wipe: () => `<div class="pane dark"><h2>Wirklich zurücksetzen?</h2><div>Alle Zahlen, Erfolge und die Liste der letzten Spiele gehen verloren. Die laufende Partie bleibt.</div><div class="two">${btn('stats', 'Abbrechen', 'm')}${btn('wiped', 'Zurücksetzen', 'weg')}</div></div>`,
   final() {
     const m = M(), o = [0, 1, 2].sort((a, b) => m.sum[b] - m.sum[a]), win = o[0]
-    return `<div class="pane dark ${L.land ? 'wide' : ''}"><h2>${win === 0 ? 'Du gewinnst die Partie!' : `${nameOf(win)} gewinnt die Partie`}</h2><div class="res ${L.land ? 'wide' : ''}"><div class="trk">${[1, 2].map(p => `<div style="width:40%;max-width:150px">${who(m.seats[p], o.indexOf(p) < o.indexOf(0) ? 'froh' : 'sauer', 'face')}</div>`).join('')}</div>${board(L.land ? 3 : 6)}</div>${news()}<div class="two">${btn('home', 'Startseite')}${btn('fresh', 'Noch eine Partie', 'm')}</div></div>`
+    return `<div class="pane dark ${L.land ? 'wide' : ''}"><h2>${win === 0 ? 'Du gewinnst die Partie!' : `${nameOf(win)} gewinnt die Partie`}</h2><div class="res ${L.land ? 'wide' : ''}">${ruhig() ? '' : `<div class="trk">${[1, 2].map(p => `<div style="width:40%;max-width:150px">${who(m.seats[p], o.indexOf(p) < o.indexOf(0) ? 'froh' : 'sauer', 'face')}</div>`).join('')}</div>`}${board(L.land ? 3 : 6)}</div>${news()}<div class="two">${btn('home', 'Startseite')}${btn('fresh', 'Noch eine Partie', 'm')}</div></div>`
   }
 }
 // Punkteverlauf und Kartenglueck aus den letzten Spielen
@@ -644,10 +742,12 @@ app.addEventListener('pointermove', e => { // Finger auf der Kurve zeigt den Sta
 app.addEventListener('input', e => { if (P.input(e)) return; const k = e.target.dataset.range; if (!k) return; S.dev[k] = +e.target.value; e.target.closest('label').querySelector('b').textContent = e.target.value; save() })
 app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'code') { DO.unlock(); draw() } })
 function word(k) { const el = $('#word'); el.hidden = !k; if (k) el.innerHTML = `<div class="pap"><h2>${WORDS[k][0]}</h2><p>${WORDS[k][1]}</p></div>` }
-function sheet() { const el = $('#sheet'), html = ui.sheet ? SHEETS[ui.sheet]() : ''; el.hidden = !html; if (el._h !== html) { const t = el._n === ui.sheet ? el.scrollTop : 0; el.classList.toggle('auf', el._n !== ui.sheet); el.classList.toggle('leicht', html.startsWith('<nav')); el.innerHTML = el._h = html; el._n = ui.sheet; el.scrollTop = t } }
+// Kurze Rueckfragen liegen im ruhigen Aussehen als Karte unten ueber dem Tisch
+const KURZ = ['quit', 'wipe', 'tear', 'locked', 're', 'pready', 'pwarm', 'pquit', 'wait', 'code']
+function sheet() { const el = $('#sheet'), html = ui.sheet ? SHEETS[ui.sheet]() : ''; el.hidden = !html; if (el._h !== html) { const t = el._n === ui.sheet ? el.scrollTop : 0; el.classList.toggle('auf', el._n !== ui.sheet); el.classList.toggle('leicht', html.startsWith('<nav')); el.classList.toggle('kurz', KURZ.includes(ui.sheet)); el.innerHTML = el._h = html; el._n = ui.sheet; el.scrollTop = t } }
 
 function draw() {
-  app.classList.toggle('four', S.set.four); app.classList.toggle('calm', S.set.calm || rush()); app.classList.toggle('flott', rush())
+  app.classList.toggle('four', S.set.four); app.dataset.karten = S.set.dunkel ? 'dunkel' : 'hell'; app.classList.toggle('calm', S.set.calm || rush()); app.classList.toggle('flott', rush())
   start(); P.draw(); const t = ui.view === 'table'; for (const id of ['#scene', '#mid', '#bar', '#cards']) $(id).hidden = !t
   if (t) { cards(); scene(); middle() }
   bubbles(); sheet(); watch(); dev()
@@ -667,12 +767,12 @@ function begin(fn) { enter(); if (brain.state === 'loading') { ui.sheet = 'wait'
 const pokern = () => ui.view === 'poker' || (ui.view === 'start' && S.set.spiel === 'poker')
 function spielwahl(k) { if (S.set.spiel === k) return; S.set.spiel = k; start.on = false; save() }
 const DO = {
-  ...P.DO, skat: () => spielwahl('skat'), poker: () => spielwahl('poker'), menu: () => { ui.sheet = ui.view === 'poker' ? 'pmenu' : 'menu' }, hilfe: () => { ui.sheet = ui.view === 'poker' ? 'philfe' : 'hilfe' }, score: () => { ui.sheet = 'score' }, how: () => { ui.sheet = 'how' }, about: () => { ui.sheet = 'about'; fresher() }, version: () => { ui.sheet = 'version' }, update: () => { update() }, rules: () => { ui.sheet = 'rules' }, prefs: () => { ui.sheet = 'prefs' }, words: () => { ui.sheet = 'words' }, kontra: myContra, dev: () => { ui.sheet = 'dev' }, lauf: () => { ui.copied = ''; ui.sheet = 'lauf' }, laufstart: () => { testRun() }, laufstop: stopRun, laufcopy: () => { copyRun() }, devoff: () => { S.dev = fresh().dev; ui.tip = null; save(); DO.close() }, unlock: () => { ui.wrong = $('#code').value.trim().toUpperCase() !== 'GIG'; if (!ui.wrong) { S.dev.on = true; save(); ui.sheet = 'dev' } }, re: () => myRe(true), nore: () => myRe(false), coach: () => { coach() }, history: () => { ui.past = null; ui.sheet = 'history' }, last: () => { ui.sheet = 'last' },
+  ...P.DO, skat: () => spielwahl('skat'), poker: () => spielwahl('poker'), menu: () => { ui.sheet = ui.view === 'poker' ? 'pmenu' : 'menu' }, hilfe: () => { ui.sheet = ui.view === 'poker' ? 'philfe' : 'hilfe' }, score: () => { ui.sheet = 'score' }, how: () => { ui.sheet = 'how' }, about: () => { ui.sheet = 'about'; fresher() }, version: () => { ui.sheet = 'version' }, update: () => { update() }, rules: () => { ui.sheet = 'rules' }, prefs: () => { ui.sheet = 'prefs' }, words: () => { ui.sheet = 'words' }, kontra: myContra, dev: () => { ui.sheet = 'dev' }, lauf: () => { ui.copied = ''; ui.sheet = 'lauf' }, laufstart: () => { testRun() }, laufstop: stopRun, laufcopy: () => { copyRun() }, devoff: () => { S.dev = fresh().dev; ui.tip = null; save(); aussehen(); DO.close() }, unlock: () => { ui.wrong = $('#code').value.trim().toUpperCase() !== 'GIG'; if (!ui.wrong) { S.dev.on = true; save(); ui.sheet = 'dev' } }, re: () => myRe(true), nore: () => myRe(false), coach: () => { coach() }, history: () => { ui.past = null; ui.sheet = 'history' }, last: () => { ui.sheet = 'last' },
   hands: () => { ui.sheet = 'hands' }, result: () => { ui.sheet = ui.past ? 'past' : 'result' }, full: () => { full(); ui.sheet = null },
-  close: () => { if (ui.sheet === 're') return myRe(false); ui.past = null; ui.sheet = ui.view === 'table' && G()?.phase === 'done' ? (M().over ? 'final' : 'result') : null },
+  close: () => { if (ui.sheet === 're') return myRe(false); if (ui.sheet === 'looks' && ui.zu === 'prefs') { ui.sheet = 'prefs'; return } ui.past = null; ui.sheet = ui.view === 'table' && G()?.phase === 'done' ? (M().over ? 'final' : 'result') : null },
   home: () => { P.stop(); run++; ui.view = 'start'; ui.sheet = null; ui.say = {}; ui.think = null; ui.hold = null; clearCards(); if (M()?.over) S.match = null; save(); wake?.release?.().catch(() => {}) },
   new: () => { if (M() && !M().over) ui.sheet = 'quit'; else begin(newMatch) }, fresh: () => begin(newMatch), resume: () => begin(() => { ui.deal = true; go() }),
-  notes: () => { ui.sheet = 'notes' }, looks: () => { ui.sheet = 'looks' }, tear: () => { ui.sheet = 'tear' }, torn: () => { S.notes = freshNotes(); P.unlearn(); save(); ui.sheet = 'about' },
+  notes: () => { ui.sheet = 'notes' }, looks: () => { ui.zu = ui.sheet; ui.sheet = 'looks' }, tear: () => { ui.sheet = 'tear' }, torn: () => { S.notes = freshNotes(); P.unlearn(); save(); ui.sheet = 'about' },
   review: () => { analyse() }, stats: () => { ui.sheet = 'stats' }, wipe: () => { ui.sheet = 'wipe' }, wiped: () => { S.stats = freshStats(); LOG = []; try { localStorage.removeItem(LKEY) } catch (e) { /* egal */ } save(); ui.sheet = 'stats' }, install: () => { install?.prompt(); install = null },
   nowait: () => { const f = ui.after; ui.after = null; ui.sheet = null; f?.() }, reload: () => loadBrain(),
   pass: () => myBid(false), bid: () => myBid(true), take: () => pickup(false), hand: () => pickup(true), declare: myGame,
@@ -680,16 +780,23 @@ const DO = {
   next: () => { M().n >= M().len ? endMatch() : nextGame() }
 }
 let taps = 0, tapAt = 0
+// Aussehen anwenden: das ruhige, ausser im Testmodus ist ein altes Design gewaehlt
+function aussehen() {
+  if (!setLook(S.dev.on && S.dev.look || 'ruhig', S.set.farbe)) return
+  P.forget(); ui.say = {}; clearCards(); R = {}; HEAD.html = ''; const el = $('#start'); el._r = ''; el.innerHTML = ''; el.style.cssText = ''; start.on = false; for (const id of ['#scene', '#mid', '#bar']) { $(id).innerHTML = ''; $(id).className = '' }
+}
 app.addEventListener('click', e => {
   const b = e.target.closest('button, a'), d = b?.dataset || {}; sound.wakeSound()
   if (d.word) return word(d.word)
   if (!$('#word').hidden) return word(null)
   if (b?.disabled || b?.tagName === 'A') return
-  if (!b && !ui.sheet) poke(e.clientX, e.clientY)
-  if (!b && e.target.closest('.trio')) { taps = Date.now() - tapAt < 700 ? taps + 1 : 1; tapAt = Date.now(); if (taps === 5) { taps = 0; ui.sheet = 'notes'; draw() } return }
+  if (S.set.neu && !ui.neuDa) { ui.neuDa = 1; S.set.neu = false; save(); draw() } // Hinweis verschwindet beim ersten Tippen
+  if (!b && !ui.sheet && !ruhig()) poke(e.clientX, e.clientY)
+  if (!b && e.target.closest('.trio,.stisch') && !e.target.closest('.tg')) { taps = Date.now() - tapAt < 700 ? taps + 1 : 1; tapAt = Date.now(); if (taps === 5) { taps = 0; ui.sheet = 'notes'; draw() } return }
   if (!b && ui.sheet === 'about' && e.target.closest('.pane')) { taps = Date.now() - tapAt < 1200 ? taps + 1 : 1; tapAt = Date.now(); if (taps === 3) { taps = 0; ui.wrong = false; ui.sheet = S.dev.on ? 'dev' : 'code'; draw(); $('#code')?.focus() } return }
   if (d.mins) { S.dev.mins = +d.mins; save(); return draw() }
   if (d.speed) { S.dev.speed = +d.speed; save(); return draw() }
+  if ('alt' in d) { S.dev.look = d.alt; save(); aussehen(); return draw() }
   if (d.dev) { S.dev[d.dev] = !S.dev[d.dev]; save(); return draw() }
   if (P.click(d)) return draw()
   if (d.do) { document.querySelector('.fox')?.remove(); DO[d.do](); return draw() }
@@ -698,7 +805,7 @@ app.addEventListener('click', e => {
   if (d.coach) { coach(+d.coach); return draw() }
   if (d.kind) { ui.kind = d.kind; ui.ann = {}; if (d.kind === 'N' && !E.canNull(G(), false)) ui.ann.ouvert = true; return draw() }
   if (d.opt) { ui.ann[d.opt] = !ui.ann[d.opt]; if (d.opt === 'ouvert' && ui.ann.ouvert && ui.kind !== 'N') ui.ann.schneider = ui.ann.schwarz = true; if (d.opt === 'schwarz' && ui.ann.schwarz) ui.ann.schneider = true; if (d.opt === 'schneider' && !ui.ann.schneider) ui.ann.schwarz = ui.ann.ouvert = false; if (d.opt === 'schwarz' && !ui.ann.schwarz) ui.ann.ouvert = false; return draw() }
-  if (d.set) { S.set[d.set] = JSON.parse(d.val); if (d.set === 'help') ui.helpFor = null; if (d.set === 'bock' && !S.set.bock) S.set.ramsch = Math.min(1, S.set.ramsch); sound.setSound(S.set); sound.wakeSound(); if (d.set === 'look' && setLook(S.set.look)) { P.forget(); ui.say = {}; clearCards() } save(); if (d.set === 'help' && G()?.phase === 'bid' && ui.view === 'table') help(); return draw() }
+  if (d.set) { S.set[d.set] = JSON.parse(d.val); if (d.set === 'help') ui.helpFor = null; if (d.set === 'bock' && !S.set.bock) S.set.ramsch = Math.min(1, S.set.ramsch); sound.setSound(S.set); sound.wakeSound(); if (d.set === 'farbe') aussehen(); save(); if (d.set === 'help' && G()?.phase === 'bid' && ui.view === 'table') help(); return draw() }
   if (d.lvl) { S.level[d.lvl] = LEVELS[(LEVELS.indexOf(S.level[d.lvl]) + 1) % 4]; save(); loadBrain(); return draw() }
   if (d.swap) { // Zuschauer kommt an den Tisch, dafuer steht jemand auf
     if (M() && !M().over) { ui.sheet = 'locked'; return draw() }
@@ -719,11 +826,11 @@ brain.onchange = () => {
 }
 
 Object.assign(SHEETS, P.SHEETS)
-P.init({ L: () => L, calm: still, view: () => ui.view, pace, draw: () => draw(), sheet: k => { ui.sheet = k }, enter: () => { enter(); ui.sheet = null; ui.view = 'poker' } })
+P.init({ L: () => L, ruhig, calm: still, view: () => ui.view, pace, draw: () => draw(), sheet: k => { ui.sheet = k }, enter: () => { enter(); ui.sheet = null; ui.view = 'poker' } })
 function boot(hot) {
-  restore(hot?.S || load())
+  const alt = hot?.S || load(); restore(alt); if (alt?.v === 1 && alt.set && !('neu' in alt.set)) S.set.neu = true // einmaliger Hinweis fuer alle, die das alte Aussehen kennen
   if (!['skat', 'poker'].includes(S.set.spiel)) { S.set.spiel = P.running() && !(M() && !M().over) ? 'poker' : 'skat'; save() }
-  setLook(S.set.look); loadLog(); sound.setSound(S.set)
+  aussehen(); loadLog(); sound.setSound(S.set)
   if (M()?.lim && !Array.isArray(M().lim)) M().lim = null
   window.claude?.hot?.snapshot?.(() => ({ S: JSON.parse(JSON.stringify(S)) }))
   navigator.storage?.persist?.().catch(() => {}) // bittet den Browser, Notizen und Stand nicht aufzuraeumen
