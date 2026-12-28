@@ -1,0 +1,8 @@
+// Wie sicher ist die Handanalyse? Dieselbe Entscheidung wird mehrmals bewertet. node poker/test/urteil.mjs <Sek> <Startzahl> <Proben>
+import { makeBot } from '../../app/poker/bot.js'; import * as E from '../../app/poker/engine.js'; import * as L from '../../app/poker/stufen.js'
+const [, , sec, seed, samples] = process.argv; let s = +seed; const rnd = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+const one = makeBot({ rnd, ...L.options(.5) }), me = makeBot({ rnd, noise: .8 }), J = makeBot({ ...L.JUDGE, rnd, book: one.book, samples: +samples }), all = [], t0 = Date.now(); let ms = 0, calls = 0
+while (Date.now() - t0 < sec * 1000) { const n = 4 + (rnd() * 4 | 0), g = E.start({ stacks: Array(n).fill(0).map(() => 300 + rnd() * 2500 | 0), button: rnd() * n | 0, sb: [10, 25, 50][rnd() * 3 | 0], deck: E.deckOf(rnd) })
+  while (!g.over) { const p = g.turn, m = (p ? one : me)(g, p); if (!p) { const t = performance.now(), v = [0, 1, 2, 3].map(() => J.loss(g, 0, m)); ms += performance.now() - t; calls += 4; all.push([v, g.street]) } E.act(g, ...m) } one.see(g) }
+const w = [.02, .04, .06, .08, .1, .15, .2]; console.log('Proben', samples, 'n', all.length, 'ms', (ms / calls).toFixed(1), 'Streuung', (Math.sqrt(all.reduce((a, [v]) => { const m = (v[0] + v[1]) / 2; return a + (v[0] - m) ** 2 * 2 }, 0) / all.length)).toFixed(3))
+for (const x of w) { const a = all.filter(([v]) => v[0] >= x), b = a.filter(([v]) => (v[1] + v[2] + v[3]) / 3 < x / 2); console.log(`  ab ${x}: ${(100 * a.length / all.length).toFixed(0)} %, davon bei Nachpruefung unter der Haelfte ${(100 * b.length / Math.max(1, a.length)).toFixed(0)} %`) }

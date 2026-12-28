@@ -12,6 +12,7 @@ import { freshStats, cleanStats, FEATS, countGame, countMatch } from './stats.js
 import { freshNotes, cleanNotes, takeNotes, noteBid, niveau, opponent, partner, fixed, read } from './notes.js'
 import { brain, ask, loadBrain } from './brain.js'
 import * as P from './poker.js'
+import { VERSIONS, VERSION } from './version.js'
 
 const $ = s => document.querySelector(s), app = $('#app'), KEY = 'stammtisch.v1'
 const LEVELS = ['auto', 'leicht', 'mittel', 'schwer'], LNAME = { auto: 'Automatisch', leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' }
@@ -20,7 +21,7 @@ const fresh = () => ({
   set: { len: 12, seeger: false, four: false, help: true, eyes: false, calm: false, one: false, look: 'wirtshaus', contra: false, bock: false, ramsch: 0, sound: true, buzz: true },
   dev: { on: false, level: 80, tip: true, auto: false, speed: 1, mins: 1, code: '', count: false, fix: false, opp: 60 }
 })
-let S = fresh()
+let S = fresh(), neuer = null
 const ui = { view: 'start', sel: [], kind: null, ann: {}, sheet: null, say: {}, mood: {}, hold: null, helpFor: null, help: null, busy: null }
 let run = 0, wake = null
 
@@ -492,7 +493,7 @@ function start() {
   <div class="spiele">${on ? `<div class="weiter">${btn('resume', `Weiterspielen<small>Spiel ${m.n} von ${m.len}</small>`, 'm')}${btn('new', 'Neu')}</div>` : btn('new', 'Skat spielen', 'm')}</div>
   <div class="two three">${btn('rules', 'Hausregeln')}${btn('looks', 'Design')}${btn('how', 'Bedienung')}</div>${load}`, fuss = pk ? P.fuss() : `Eine Partie hat ${S.set.len} Spiele.`
   const list = `${tabs}${pk ? P.startHtml() : skat()}
-  <div class="note"><span class="lang">${fuss} </span><button data-do="about" style="text-decoration:underline;min-height:44px">Über das Spiel</button>${install ? ' <button data-do="install" style="text-decoration:underline;min-height:44px">Auf den Startbildschirm legen</button>' : ''}</div>`
+  <div class="note"><span class="lang">${fuss} </span><button data-do="about" style="text-decoration:underline;min-height:44px">${neuer ? 'Neue Version ist da' : `Über das Spiel, Version ${VERSION}`}</button>${install ? ' <button data-do="install" style="text-decoration:underline;min-height:44px">Auf den Startbildschirm legen</button>' : ''}</div>`
   put(st, list, () => list); st.style.height = ''
   const least = sideways ? 0 : Math.max(safe.t + 82 + fw * .95, 185); let need = 0
   for (const k of sideways ? [1, 2] : [0, 1, 2]) { el.dataset.eng = k; need = st.offsetHeight; if (H - need >= least) break }
@@ -515,7 +516,7 @@ const news = () => (ui.news || []).map(id => `<div class="news"><i>✓</i><span>
 const HOW = `<div><b>Reizen:</b> „Ja“ hält das Gebot, „Passen“ steigt aus.</div><div><b>Drücken:</b> Zwei Karten antippen, dann das Spiel wählen.</div><div><b>Ausspielen:</b> Antippen hebt die Karte, ein zweiter Tipp spielt sie. Dunkle Karten darfst du gerade nicht legen.</div><div><b>Schneller:</b> Ein Tipp auf den Tisch überspringt die Wartezeit.</div><div><b>Drehen:</b> Du kannst das Handy jederzeit drehen.</div>`
 // Klappliste am Menueknopf. Reicht der Platz darunter nicht, sitzt sie links daneben.
 const PIC = {
-  score: '<path d="M8.500 6H20M8.500 12H20M8.500 18H20M4 6h.1M4 12h.1M4 18h.1"/>', hilfe: '<circle cx="12" cy="12" r="9"/><path d="M9.300 9.300a2.800 2.800 0 1 1 4 2.600c-.9.500-1.300 1-1.300 2M12 17v.1"/>',
+  ptable: '<path d="M8.500 6H20M8.500 12H20M8.500 18H20M4 6h.1M4 12h.1M4 18h.1"/>', score: '<path d="M8.500 6H20M8.500 12H20M8.500 18H20M4 6h.1M4 12h.1M4 18h.1"/>', hilfe: '<circle cx="12" cy="12" r="9"/><path d="M9.300 9.300a2.800 2.800 0 1 1 4 2.600c-.9.500-1.300 1-1.300 2M12 17v.1"/>',
   prefs: '<circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3.200M12 18.300v3.200M2.500 12h3.200M18.300 12h3.200M5.300 5.300l2.200 2.200M16.500 16.500l2.200 2.200M5.300 18.700l2.200-2.200M16.500 7.500l2.200-2.200" stroke-width="3"/><circle cx="12" cy="12" r="6.300"/>', dev: '<path d="M9 3h6M10 3v6l-5 9.500A1.700 1.700 0 0 0 6.500 21h11a1.700 1.700 0 0 0 1.500-2.500L14 9V3M7.500 15h9"/>', home: '<path d="M3.500 11.500 12 4l8.500 7.500M6 10v10h12V10M10 20v-6h4v6"/>'
 }
 function pop(o) {
@@ -524,11 +525,11 @@ function pop(o) {
 }
 const SHEETS = {
   menu: () => pop([['score', 'Spielstand'], ['hilfe', 'Hilfe'], ['prefs', 'Einstellungen'], ...(S.dev.on ? [['dev', 'Testmodus']] : []), ['home', 'Startseite']]),
-  pmenu: () => pop([['hilfe', 'Hilfe'], ['prefs', 'Einstellungen'], ['home', 'Startseite']]),
+  pmenu: () => pop([...(P.played() ? [['ptable', 'Hände']] : []), ['hilfe', 'Hilfe'], ['prefs', 'Einstellungen'], ['home', 'Startseite']]),
   hilfe: () => `<div class="pane dark"><h2>So geht’s</h2>${HOW}<div class="two">${btn('words', 'Begriffe')}${btn('rules', 'Hausregeln')}</div>${btn('close', 'Weiterspielen', 'm')}</div>`,
   score: () => `<div class="pane dark"><h2>Spielstand</h2>${M().rows.length ? board(36) : '<div>Noch ist kein Spiel zu Ende.</div>'}${btn('close', 'Zurück', 'm')}</div>`,
   how: () => `<div class="pane dark"><h2>So geht’s</h2>${HOW}${btn('close', 'Alles klar', 'm')}</div>`,
-  about: () => `<div class="pane dark"><h2>Über das Spiel</h2><div>Das Spiel läuft ganz auf deinem Gerät. Karten, Züge und Spielstand verlassen es nicht.</div><div>Gegner auf „Automatisch“ merken sich, wie du spielst, und stellen sich auf dich ein, beim Skat und beim Poker. Auch das bleibt nur hier. <button data-do="tear" style="text-decoration:underline;min-height:44px">Gemerktes löschen</button></div><div>Beim Skat nutzen alle Gegner SkatZero, eine freie Skat-KI von Jimboom7 (MIT-Lizenz): „Leicht“ und „Mittel“ gebremst, „Schwer“ mit voller Stärke. „Automatisch“ passt sich dir an.</div><div>Beim Poker spielt ein eigener Bot, alle drei gleich stark. Es geht nur um Spielchips.</div><div>Alle Bots kennen nur ihre eigenen Karten und das, was offen auf dem Tisch passiert ist.</div><div>Das Design Kanzlerrunde ist Satire: gezeichnete Figuren, alle Sprüche frei erfunden.</div><a href="LICENSES.txt" style="color:#ffe3a0;padding:10px 0">Lizenztexte</a>${btn('close', 'Zurück', 'm')}</div>`,
+  about: () => `<div class="pane dark"><h2>Über das Spiel</h2><div class="fassung"><span><b>Version ${VERSION}</b><small>vom ${VERSIONS[0][1]}, ${neuer ? `neu ist Version ${neuer}` : neuer === 0 ? 'das ist die neueste' : 'gerade nicht geprüft'}</small></span>${neuer ? btn('update', 'Aktualisieren', 'm') : btn('version', 'Was ist neu?')}</div><div>Das Spiel läuft ganz auf deinem Gerät. Karten, Züge und Spielstand verlassen es nicht.</div><div>Gegner auf „Automatisch“ merken sich, wie du spielst, und stellen sich auf dich ein, beim Skat und beim Poker. Auch das bleibt nur hier. <button data-do="tear" style="text-decoration:underline;min-height:44px">Gemerktes löschen</button></div><div>Beim Skat nutzen alle Gegner SkatZero, eine freie Skat-KI von Jimboom7 (MIT-Lizenz): „Leicht“ und „Mittel“ gebremst, „Schwer“ mit voller Stärke. „Automatisch“ passt sich dir an.</div><div>Beim Poker spielt ein eigener Bot, alle gleich stark. Es geht nur um Spielchips.</div><div>Alle Bots kennen nur ihre eigenen Karten und das, was offen auf dem Tisch passiert ist.</div><div>Das Design Kanzlerrunde ist Satire: gezeichnete Figuren, alle Sprüche frei erfunden.</div><a href="LICENSES.txt" style="color:#ffe3a0;padding:10px 0">Lizenztexte</a>${btn('close', 'Zurück', 'm')}</div>`,
   code: () => `<div class="pane dark"><h2>Code</h2><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" aria-label="Code">${ui.wrong ? '<div>Der Code stimmt nicht.</div>' : ''}<div class="two">${btn('about', 'Zurück')}${btn('unlock', 'Öffnen', 'm')}</div></div>`,
   dev() {
     const d = S.dev, tg = (l, n, key) => `<button class="row ${d[key] ? 'on' : ''}" data-dev="${key}" aria-pressed="${d[key]}"><span>${l}<small>${n}</small></span><i class="tg"></i></button>`
@@ -545,6 +546,7 @@ const SHEETS = {
       <div><div class="lab">Zahlencode mit allen Spielen (${d.code.length} Ziffern)</div><textarea id="zahlen" readonly rows="3" aria-label="Zahlencode">${d.code}</textarea><div id="kopiert" class="note" role="status">${ui.copied || ''}</div></div>${btn('laufcopy', 'Zahlencode kopieren', 'm')}` : ''
     return `<div class="pane dark">${top}${ui.runFail ? `<div>${ui.runFail}</div>` : ''}${seg}${btn('laufstart', r ? 'Neuer Testlauf' : 'Testlauf starten', r ? '' : 'm')}${res}${btn('dev', 'Zurück')}</div>`
   },
+  version: () => `<div class="pane dark ${L.land ? 'wide' : ''}"><h2>Was ist neu?</h2><div class="glossar">${VERSIONS.map(([n, d, t]) => `<div><b>Version ${n}</b><small>${d}</small>${t.join('<br>')}</div>`).join('')}</div>${btn('about', 'Zurück', 'm')}</div>`,
   words: () => `<div class="pane dark ${L.land ? 'wide' : ''}"><h2>Begriffe</h2><div class="glossar">${Object.values(WORDS).map(([t, x]) => `<div><b>${t}</b>${x}</div>`).join('')}</div>${btn('close', 'Zurück', 'm')}</div>`,
   re: () => `<div class="pane dark"><h2>${nm(G().contraBy)} sagt Kontra!</h2><div>Das Spiel zählt jetzt doppelt. Bist du dir sicher? Mit ${wo('kontra', 'Re')} zählt es vierfach, für beide Seiten.</div><div class="two">${btn('nore', 'Weiterspielen')}${btn('re', 'Re sagen', 'm')}</div></div>`,
   rules: () => SHEETS.options('rules'), prefs: () => SHEETS.options('prefs'),
@@ -665,7 +667,7 @@ function begin(fn) { enter(); if (brain.state === 'loading') { ui.sheet = 'wait'
 const pokern = () => ui.view === 'poker' || (ui.view === 'start' && S.set.spiel === 'poker')
 function spielwahl(k) { if (S.set.spiel === k) return; S.set.spiel = k; start.on = false; save() }
 const DO = {
-  ...P.DO, skat: () => spielwahl('skat'), poker: () => spielwahl('poker'), menu: () => { ui.sheet = ui.view === 'poker' ? 'pmenu' : 'menu' }, hilfe: () => { ui.sheet = ui.view === 'poker' ? 'philfe' : 'hilfe' }, score: () => { ui.sheet = 'score' }, how: () => { ui.sheet = 'how' }, about: () => { ui.sheet = 'about' }, rules: () => { ui.sheet = 'rules' }, prefs: () => { ui.sheet = 'prefs' }, words: () => { ui.sheet = 'words' }, kontra: myContra, dev: () => { ui.sheet = 'dev' }, lauf: () => { ui.copied = ''; ui.sheet = 'lauf' }, laufstart: () => { testRun() }, laufstop: stopRun, laufcopy: () => { copyRun() }, devoff: () => { S.dev = fresh().dev; ui.tip = null; save(); DO.close() }, unlock: () => { ui.wrong = $('#code').value.trim().toUpperCase() !== 'GIG'; if (!ui.wrong) { S.dev.on = true; save(); ui.sheet = 'dev' } }, re: () => myRe(true), nore: () => myRe(false), coach: () => { coach() }, history: () => { ui.past = null; ui.sheet = 'history' }, last: () => { ui.sheet = 'last' },
+  ...P.DO, skat: () => spielwahl('skat'), poker: () => spielwahl('poker'), menu: () => { ui.sheet = ui.view === 'poker' ? 'pmenu' : 'menu' }, hilfe: () => { ui.sheet = ui.view === 'poker' ? 'philfe' : 'hilfe' }, score: () => { ui.sheet = 'score' }, how: () => { ui.sheet = 'how' }, about: () => { ui.sheet = 'about'; fresher() }, version: () => { ui.sheet = 'version' }, update: () => { update() }, rules: () => { ui.sheet = 'rules' }, prefs: () => { ui.sheet = 'prefs' }, words: () => { ui.sheet = 'words' }, kontra: myContra, dev: () => { ui.sheet = 'dev' }, lauf: () => { ui.copied = ''; ui.sheet = 'lauf' }, laufstart: () => { testRun() }, laufstop: stopRun, laufcopy: () => { copyRun() }, devoff: () => { S.dev = fresh().dev; ui.tip = null; save(); DO.close() }, unlock: () => { ui.wrong = $('#code').value.trim().toUpperCase() !== 'GIG'; if (!ui.wrong) { S.dev.on = true; save(); ui.sheet = 'dev' } }, re: () => myRe(true), nore: () => myRe(false), coach: () => { coach() }, history: () => { ui.past = null; ui.sheet = 'history' }, last: () => { ui.sheet = 'last' },
   hands: () => { ui.sheet = 'hands' }, result: () => { ui.sheet = ui.past ? 'past' : 'result' }, full: () => { full(); ui.sheet = null },
   close: () => { if (ui.sheet === 're') return myRe(false); ui.past = null; ui.sheet = ui.view === 'table' && G()?.phase === 'done' ? (M().over ? 'final' : 'result') : null },
   home: () => { P.stop(); run++; ui.view = 'start'; ui.sheet = null; ui.say = {}; ui.think = null; ui.hold = null; clearCards(); if (M()?.over) S.match = null; save(); wake?.release?.().catch(() => {}) },
@@ -702,13 +704,13 @@ app.addEventListener('click', e => {
     if (M() && !M().over) { ui.sheet = 'locked'; return draw() }
     const kb = Object.keys(FIG).find(f => !S.opp.includes(f)); if (d.swap === kb) S.opp = [S.opp[1], kb]; else S.opp = S.opp.map(o => o === d.swap ? kb : o); save(); return draw()
   }
-  if (e.target.id === 'sheet') { if (['menu', 'score', 'stats', 'notes', 'looks', 'how', 'about', 'rules', 'prefs', 'words', 'history', 'past', 'dev', 'code', 'last', 'quit', 'locked', 'pwarm', 'pquit', 'pmenu', 'prank', 'phow', 'hilfe', 'philfe'].includes(ui.sheet)) { DO.close(); draw() } return }
+  if (e.target.id === 'sheet') { if (['menu', 'score', 'stats', 'notes', 'looks', 'how', 'about', 'rules', 'prefs', 'words', 'history', 'past', 'dev', 'code', 'last', 'quit', 'locked', 'pwarm', 'pquit', 'version', 'plog', 'ptour', 'pana', 'pmenu', 'prank', 'phow', 'hilfe', 'philfe'].includes(ui.sheet)) { DO.close(); draw() } return }
   if (!e.target.closest('#start, #sheet, #pbar')) { skip?.(); P.tap() }
 })
 SHEETS.locked = () => `<div class="pane dark"><h2>Erst fertig spielen</h2><div>In der laufenden Partie bleiben die Plätze besetzt. Mit „Neue Partie“ kannst du danach tauschen.</div>${btn('close', 'Alles klar', 'm')}</div>`
 // Zurueck-Geste: erst ein offenes Blatt schliessen, dann das Menue zeigen, statt das Spiel zu verlassen
 addEventListener('popstate', () => { word(null); if (ui.view === 'start') return; const men = ui.view === 'poker' ? 'pmenu' : 'menu'; ui.sheet && ui.sheet !== men ? (P.over() ? DO.home() : DO.close()) : ui.sheet = ui.sheet ? null : men; if (ui.view === 'start') return draw(); try { history.pushState({ table: 1 }, '') } catch (e) { /* egal */ } draw() })
-document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return sound.hushSound(); sound.wakeSound(); if (ui.view !== 'start') awake() })
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible') return sound.hushSound(); fresher(); sound.wakeSound(); if (ui.view !== 'start') awake() })
 let rz; const resized = () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { measure(); draw() }) }
 new ResizeObserver(resized).observe(app); addEventListener('orientationchange', resized)
 brain.onchange = () => {
@@ -738,4 +740,16 @@ async function offline() {
     if (!navigator.serviceWorker.controller) await Promise.race([new Promise(r => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true })), new Promise(r => setTimeout(r, 6000))])
   } catch (e) { /* dann eben nur online */ }
 }
+// Gibt es eine neuere Fassung? sw.js liegt nie im Offline-Speicher, daher kommt die Nummer frisch vom Server. null: nicht geprueft, 0: aktuell
+async function fresher() {
+  try { const n = +(await (await fetch(new URL('./sw.js', import.meta.url), { cache: 'no-store' })).text()).match(/NR = (\d+)/)[1], was = neuer; neuer = n > VERSION ? n : 0; if (neuer !== was && (ui.view === 'start' || ui.sheet === 'about')) draw() } catch (e) { /* offline */ }
+}
+async function update() { // holt die neue Fassung und startet neu; Spielstaende bleiben
+  const los = () => location.reload(); setTimeout(los, 15000)
+  try {
+    const r = await navigator.serviceWorker.getRegistration(); if (!r) return los(); navigator.serviceWorker.addEventListener('controllerchange', los, { once: true }); await r.update()
+    const w = r.installing || r.waiting, go = () => w.postMessage('jetzt'); if (!w) return los(); w.state === 'installed' ? go() : w.addEventListener('statechange', () => w.state === 'installed' && go())
+  } catch (e) { los() }
+}
+fresher(); addEventListener('online', fresher)
 window.stammtisch = { state: () => S, ui, poker: P } // fuer Tests

@@ -37,13 +37,14 @@ export function makeBot(opt = {}) {
       if (q < 1 - (in_ ? .3 : P.open[Math.min(4, after)] ?? .2)) { opts.length = 1; if (!l.check && q < 1 - Math.max(in_ ? .5 : 0, cheap ? P.limp : 0)) return bot.last = { opts, win: { a: 'fold', ev: 0 } }, ['fold'] } }
     const need = 5 - g.board.length, h = [...g.board, 0, 0, 0, 0, 0, 0, 0].slice(0, 7), used = new Uint8Array(52), pick = foes.map(() => 0), val = foes.map(() => 0)
     const late = foes.every(f => (f.q - g.button + g.n - 1) % g.n < (me - g.button + g.n - 1) % g.n), R = P.real[st] + (late ? P.pos : -P.pos / 2)
-    let done = 0
+    let done = 0, share = 0 // share: Gewinnanteil, wenn alle dabeibleiben, gegen die geschaetzten Haende
     for (let s = 0; s < P.samples; s++) {
       used.fill(0); for (const c of g.board) used[c] = 1; used[mine[0]] = used[mine[1]] = 1; let ok = true
       for (let j = 0; j < foes.length && ok; j++) { const f = foes[j]; for (let t = 0; ; t++) { if (t > 12) { ok = false; break } const x = rnd() * f.sum; let lo = 0, hi = M - 1; while (lo < hi) { const m = lo + hi >> 1; if (f.cum[m] > x) hi = m; else lo = m + 1 } if (used[A[lo]] || used[B[lo]]) continue; used[A[lo]] = used[B[lo]] = 1; pick[j] = lo; break } }
       if (!ok) continue; done++
       for (let i = 0; i < need; i++) { let c; do c = rnd() * 52 | 0; while (used[c]); used[c] = 1; h[g.board.length + i] = c }
       h[5] = mine[0]; h[6] = mine[1]; const my = rate(h, 7); for (let j = 0; j < foes.length; j++) { h[5] = A[pick[j]]; h[6] = B[pick[j]]; val[j] = rate(h, 7) }
+      { let t = 1; for (const v of val) { if (v > my) { t = 0; break } if (v === my) t++ } if (t) share += 1 / t }
       const u = rnd()
       for (const o of opts) { let more = 0, best = 0, same = 1, n = 0, top = 0
         for (let j = 0; j < foes.length; j++) { const f = foes[j]; if (f.max > f.paid && f.up[pick[j]] + (u - .5) * .15 < 1 - o.stay[j]) continue; n++; more += Math.max(0, Math.min(o.to, f.max) - f.paid); top = Math.max(top, Math.min(o.to, f.max)); if (val[j] > my) best = 1; else if (val[j] === my) same++ }
@@ -54,7 +55,7 @@ export function makeBot(opt = {}) {
     let win = l.check ? { a: 'call', ev: -Infinity } : { a: 'fold', ev: 0 }; const stack = g.stacks[me] + g.paid[me]
     if (cheap) opts[0].ev += P.gern * g.bb * done
     for (const o of opts) { o.ev /= done; const put = (o.to - g.paid[me]) / stack; o.ev -= P.stake * put * put * stack; if (o.a === 'raise') o.ev -= P.cold * T0; o.ev += (rnd() - .5) * (P.noise ?? .06) * T0; if (o.ev > win.ev) win = o }
-    bot.last = { opts, win }; return [win.a, win.to]
+    bot.last = { opts, win, eq: share / done, pot: T0, cost: l.cost }; return [win.a, win.to]
   }
   bot.see = g => walk(g, (e, st, k) => { const z = page(e.p)[k]; for (let i = 0; i < 3; i++) z[i] *= .995; z[2]++; if (e.a === 'raise') z[0]++; else if (e.a !== 'fold') z[1]++ })
   // Was hat ein Zug gegenueber dem besten verschenkt? Anteil am Topf, 0 bis 1. Kennt nur, was der Spieler selbst sehen konnte
