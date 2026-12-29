@@ -5,15 +5,24 @@ import { makeBot } from './bot.js'
 import { JUDGE, NUR, urteil } from './stufen.js'
 
 // ---------- Haende ----------
-export const MAX = 200, TOURS = 60
+export const MAX = 200, TOURS = 60, STERNE = 50
+// Aeltere Haende fallen weg, ausser den gemerkten
+export const kuerzen = hs => [...hs.slice(0, -MAX).filter(h => h.x).slice(-STERNE), ...hs.slice(-MAX)]
 const URTEIL = 2 // hochzaehlen, wenn sich die Bewertung aendert: dann werden gemerkte Haende neu bewertet
 export const freshLog = () => ({ v: 1, j: URTEIL, hands: [], tours: [] })
-export function cleanLog(r) { const ok = a => Array.isArray(a) ? a : []; return { v: 1, j: URTEIL, hands: ok(r?.hands).filter(h => { try { if (r.j !== URTEIL) h.v = null; return !!replay(h).over } catch (e) { return false } }).slice(-MAX), tours: ok(r?.tours).filter(t => Number.isFinite(t?.id) && Number.isFinite(t.n)).slice(-TOURS) } }
+export function cleanLog(r) { const ok = a => Array.isArray(a) ? a : []; return { v: 1, j: URTEIL, hands: kuerzen(ok(r?.hands).filter(h => { try { if (r.j !== URTEIL) h.v = null; return !!replay(h).over } catch (e) { return false } })), tours: ok(r?.tours).filter(t => Number.isFinite(t?.id) && Number.isFinite(t.n)).slice(-TOURS) } }
 // Eine Hand kurz gefasst: Stapel, Karten und Zuege reichen, um sie nachzuspielen. bk ist das Buch der Bots in diesem Moment
 export const record = (t, g, nr) => ({ d: Date.now(), t: t.id, h: nr, w: t.warm ? 1 : 0, ...(t.m === 'push' ? { m: 'push' } : {}), s: t.before.slice(), b: g.button, sb: g.sb, an: g.ante, c: g.deck.slice(0, 2 * g.n + 5), a: g.hist.flat().filter(e => e.a !== 'sb' && e.a !== 'bb').map(e => e.a === 'fold' ? 'f' : e.a === 'raise' ? e.to : 'c'), bk: Array.from(t.book, q => q ? q.map(z => z.map(x => Math.round(x * 100) / 100)) : null), net: g.won[0] - g.put[0], v: null })
 export function replay(r, on) {
   const g = start({ stacks: r.s, button: r.b, sb: r.sb, ante: r.an, deck: r.c })
   for (const x of r.a) { if (g.over) break; const m = x === 'f' ? ['fold'] : x === 'c' ? ['call'] : ['raise', x]; on?.(g, m); act(g, ...m) }
+  return g
+}
+
+// Dieselbe Hand bis vor die i-te eigene Entscheidung
+export function bis(r, i) {
+  const g = start({ stacks: r.s, button: r.b, sb: r.sb, ante: r.an, deck: r.c }); let k = -1
+  for (const x of r.a) { if (g.over || (g.turn === 0 && ++k === i)) break; act(g, ...(x === 'f' ? ['fold'] : x === 'c' ? ['call'] : ['raise', x])) }
   return g
 }
 

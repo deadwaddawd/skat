@@ -146,4 +146,4 @@ button:focus-visible{outline:2.5px solid var(--a);outline-offset:2px}
 .wide .modi{grid-template-columns:1fr 1fr;column-gap:36px}
 
 .st:not(.quer) .stisch:has(.wert){margin-bottom:1.35rem}
-.zu{margin-bottom:-18px}.pane .zu .gx{background:var(--bg);margin-right:-12px}
+

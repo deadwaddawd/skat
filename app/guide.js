@@ -71,11 +71,14 @@ const BILD = {
 
 // ---------- Fragen zeigen ----------
 // Was ist bisher passiert? In ganzen Saetzen, ohne die, die nur ausgestiegen sind
-function vorher(q, g) {
+export function vorgang(g, foe, num) {
   const t = []; for (let st = 0; st <= g.street; st++) { const H = g.hist[st].filter(e => !['sb', 'bb', 'fold'].includes(e.a)), ort = ['Vor dem Flop', 'Am Flop', 'Am Turn', 'Am River'][st]; if (!H.length) continue
-    if (H.every(e => e.a === 'check')) { t.push(`${ort} ${H.length === 1 && H[0].p ? `hat ${foe(q, H[0].p)} geschoben` : 'haben alle geschoben'}.`); continue }
-    let bet = !st; const x = H.map(e => { const n = e.p ? foe(q, e.p) : 'du', v = e.p ? 0 : 1, s = e.a === 'raise' ? `${n} ${e.allin ? v ? 'gehst All-in mit ' : 'geht All-in mit ' : bet ? v ? 'erhöhst auf ' : 'erhöht auf ' : v ? 'setzt ' : 'setzt '}${num(e.to)}` : e.a === 'check' ? `${n} ${v ? 'schiebst' : 'schiebt'}` : `${n} ${v ? 'gehst mit' : 'geht mit'}`; if (e.a === 'raise') bet = true; return s }); t.push(`${ort}: ${x.join(', ')}.`) }
-  return t.join(' ') || (q.r.a.length ? 'Alle vor dir sind ausgestiegen.' : 'Du bist als Erster dran.')
+    if (H.every(e => e.a === 'check')) { t.push(`${ort} ${H.length === 1 && H[0].p ? `hat ${foe(H[0].p)} geschoben` : 'haben alle geschoben'}.`); continue }
+    let bet = !st; const x = H.map(e => { const n = e.p ? foe(e.p) : 'du', v = e.p ? 0 : 1, s = e.a === 'raise' ? `${n} ${e.allin ? v ? 'gehst All-in mit ' : 'geht All-in mit ' : bet ? v ? 'erhöhst auf ' : 'erhöht auf ' : v ? 'setzt ' : 'setzt '}${num(e.to)}` : e.a === 'check' ? `${n} ${v ? 'schiebst' : 'schiebt'}` : `${n} ${v ? 'gehst mit' : 'geht mit'}`; if (e.a === 'raise') bet = true; return s }); t.push(`${ort}: ${x.join(', ')}.`) }
+  return t.join(' ')
+}
+function vorher(q, g) {
+  return vorgang(g, p => foe(q, p), num) || (q.r.a.length ? 'Alle vor dir sind ausgestiegen.' : 'Du bist als Erster dran.')
 }
 const tischbild = (q, g) => { const d = [...Array(g.n).keys()].filter(p => p && !g.folded[p]); return `<div class="gt"><div class="gn">${d.map(p => `<span class="${p === q.raus ? 'on' : ''}"><b>${foe(q, p)}</b><small>${g.paid[p] ? (g.stacks[p] ? '' : 'All-in ') + num(g.paid[p]) : num(g.stacks[p])}</small></span>`).join('')}</div><div class="gp">Topf ${num(q.pot)}</div><div class="gks">${g.board.map(c => K(c)).join('')}${leer(5 - g.board.length)}</div></div>` }
 const zugname = (a, q, g) => a === 'fold' ? ['Raus'] : a === 'call' ? q.cost ? [g.stacks[0] <= q.cost ? 'All-in mit' : 'Mitgehen', num(q.cost)] : ['Schieben'] : q.nur || q.to >= g.stacks[0] + g.paid[0] ? ['All-in', num(g.stacks[0] + g.paid[0])] : [g.bet ? 'Erhöhen' : 'Setzen', (g.bet ? 'auf ' : '') + num(q.to)]
@@ -140,7 +143,7 @@ export const SHEETS = {
     const h = C.hilfe(); if (!h) return ''; const x = ui.tipp
     if (h.fragen) return `<div class="pane dark"><h2>${name()} fragen?</h2><div>Mit Hilfe zählt dieses Turnier nicht für deine Wertung. Alles andere läuft normal weiter.</div><div class="two">${btn('close', 'Abbrechen')}${btn('ghja', 'Hilfe holen', 'm')}</div></div>`
     if (!x) return ''
-    const st = x.start, z = st ? zahlen(['Besser als … aller Hände', `${st.q} %`], ['Hier lohnen sich die besten', `${st.g} %`]) : x.cost && !x.push ? zahlen(['Nötig', Q.noetig(x.cost, x.pot) + ' %'], ['Deine Chance', `etwa ${x.eq} %`]) : zahlen(['Im Topf', num(x.pot)], ['Deine Chance', `etwa ${x.eq} %`])
+    const st = x.start, z = st ? zahlen(['Besser als … aller Hände', `${st.q} %`], ['Hier lohnen sich die besten', `${st.g} %`]) : x.cost && !x.push ? zahlen(['Nötig', Q.noetig(x.cost, x.pot) + ' %'], ['Deine Chance', `etwa ${x.eq} %`]) : zahlen(['Im Topf', C.geld(x.pot)], ['Deine Chance', `etwa ${x.eq} %`])
     return `<div class="pane dark"><div class="gsag">${bild(wer(), 52)}<div><b>${name()}</b><p>„${x.n < 3 ? x.frage : RATEN[IDS.indexOf(wer())](x.zug)}“</p></div></div>${x.n > 1 ? z : ''}${pt(3, x.n)}<div class="${x.n < 3 ? 'two' : 'gfu'}">${x.n < 3 ? btn('ghmehr', x.n < 2 ? 'Zahlen zeigen' : 'Zug zeigen') : ''}${btn('close', 'Weiterspielen', 'm')}</div></div>`
   }
 }
@@ -168,7 +171,7 @@ export const DO = {
   ghilfe: () => { ui.tipp = null; const h = C.hilfe(); if (!h) return; if (!h.fragen) tippen(h); C.sheet('ghilfe') }, ghja: () => { C.mitHilfe(); tippen(C.hilfe()) }, ghmehr: () => { ui.tipp.n = Math.min(3, ui.tipp.n + 1); C.gemerkt(ui.tipp) }
 }
 // Drei Stufen je Entscheidung: Frage, Zahlen, Zug. Wer dieselbe Stelle noch einmal oeffnet, sieht, was er schon weiss
-function tippen(h) { const x = h.alt || h.rechne(); if (!h.alt) { x.n = 1; x.frage = tipp(wer(), x.push ? 'push' : x.start ? 'start' : x.cost ? 'preis' : 'frei', { c: x.cost, t: x.pot, wer: x.wer, nach: x.start?.nach }); C.gemerkt(x) } ui.tipp = x }
+function tippen(h) { const x = h.alt || h.rechne(); if (!h.alt) { x.n = 1; x.frage = tipp(wer(), x.push ? 'push' : x.start ? 'start' : x.cost ? 'preis' : 'frei', { c: C.geld(x.cost), t: C.geld(x.pot), wer: x.wer, nach: x.start?.nach }); C.gemerkt(x) } ui.tipp = x }
 export function click(d) {
   if (d.gl) { S.wer = d.gl; save(); return true }
   if (d.gk) { kapitel(+d.gk); return true }
