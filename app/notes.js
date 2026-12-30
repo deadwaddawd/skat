@@ -67,20 +67,23 @@ export function cleanNotes(s) {
   const d = freshNotes(); if (!s || s.v !== 1) return d
   const num = x => Number.isFinite(x) && x >= 0 ? x : 0
   d.games = num(s.games); for (const k in d.bid) d.bid[k] = num(s.bid?.[k])
-  for (const k in AREAS) if (Array.isArray(s.a?.[k])) { const [n, b, t] = s.a[k].map(num); d.a[k] = [n, Math.min(n, b), t || 0] }
+  for (const k in AREAS) if (Array.isArray(s.a?.[k])) { const [n, b, t, l] = s.a[k].map(num); d.a[k] = [n, Math.min(n, b), t || 0, l || 0] }
   for (const r of ROLES) {
     if (Array.isArray(s.r?.[r])) { const [n, l] = s.r[r].map(num); d.r[r] = [n, Math.min(l || 0, n * CAP)] }
     if (Number.isFinite(s.bot?.[r])) d.bot[r] = clamp(s.bot[r], 0, 100)
     const x = typeof s.mood === 'number' ? s.mood : s.mood?.[r]; if (Number.isFinite(x)) d.mood[r] = clamp(x, -14, 14)
   }
+  if (Array.isArray(s.p)) d.p = s.p.filter(x => x && ['d', 'n', 'r', 'g', 'z'].every(k => Number.isFinite(x[k])) && x.z > 0).slice(-12)
   return d
 }
 // Ergebnis der Spielanalyse eintragen
 export function takeNotes(s, an, g) {
   s.games++
-  const put = (k, bad) => { const a = s.a[k] ??= [0, 0, 0]; a[0] = a[0] * KEEP + 1; a[1] = a[1] * KEEP + (bad ? 1 : 0); a[2]++ }
-  for (const m of an.moves) { put(m.area, m.loss > 20 && !m.fit); const r = s.r[g.declarer === 0 ? 'solo' : 'def']; r[0] = r[0] * .992 + 1; r[1] = r[1] * .992 + (m.fit ? 0 : Math.min(CAP, m.loss)) }
-  if (an.drop) put('druecken', an.drop.loss > 40)
+  // vierte Zahl: was in diesem Bereich insgesamt verschenkt wurde. Sie verblasst in allen Bereichen gleich, damit sie vergleichbar bleiben
+  for (const k in s.a) s.a[k][3] = (s.a[k][3] || 0) * .97
+  const put = (k, bad, loss) => { const a = s.a[k] ??= [0, 0, 0, 0]; a[0] = a[0] * KEEP + 1; a[1] = a[1] * KEEP + (bad ? 1 : 0); a[2]++; a[3] = (a[3] || 0) + Math.min(CAP, Math.max(0, loss)) }
+  for (const m of an.moves) { put(m.area, m.loss > 20 && !m.fit, m.fit ? 0 : m.loss); const r = s.r[g.declarer === 0 ? 'solo' : 'def']; r[0] = r[0] * .992 + 1; r[1] = r[1] * .992 + (m.fit ? 0 : Math.min(CAP, m.loss)) }
+  if (an.drop) put('druecken', an.drop.loss > 40, an.drop.loss)
   tune(s, g)
 }
 // Hat der Mensch passend gereizt? top: hoechstes eigenes Gebot, passedAt: Gebot, bei dem er ausstieg (oder null), limit: was die Skat-KI mitgeht
@@ -92,5 +95,6 @@ export function read(s) {
    .filter(([k]) => s.a[k]?.[2] >= 8).map(([k, [name, tip]]) => { const [n, b, total] = s.a[k], r = b / n / (k === 'druecken' ? 4 : 1); return { k, name, tip, total, r, mark: r < .02 ? 'sitzt' : r < .06 ? 'meist gut' : 'hier noch üben' } }).sort((a, b) => a.r - b.r)
   const { brav, passt, mutig } = s.bid, n = brav + passt + mutig
   const bid = n < 6 ? null : mutig / n > .3 && mutig > brav ? 'Reizt gern höher, als das Blatt trägt.' : brav / n > .3 ? 'Passt oft, obwohl das Blatt noch mehr hergibt.' : 'Reizt passend zum Blatt.'
-  return { list, bid }
+  const alle = Object.keys(AREAS).map(k => [k, s.a[k]?.[3] || 0]), ges = alle.reduce((x, y) => x + y[1], 0), teuer = s.games >= 5 && ges > 60 ? alle.map(([k, x]) => [k, 100 * x / ges]).filter(x => x[1] >= 5).sort((x, y) => y[1] - x[1]) : []
+  return { list, bid, teuer } // teuer: Anteil am insgesamt Verschenkten
 }

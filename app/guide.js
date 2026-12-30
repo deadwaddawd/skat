@@ -41,10 +41,11 @@ const foe = (q, p) => q.nm?.[p - 1] || C.namen()[p - 1] || 'Gegner ' + p
 // Reihe der Plaetze: n kommen noch nach dir. Der Geber sitzt vor den beiden Blinds
 const plaetze = n => `<div class="gpl" role="img" aria-label="${n === 1 ? 'Einer kommt' : n + ' kommen'} noch nach dir">${[5, 4, 3, 2, 1, 0].map(i => `<div class="${i > n ? 'aus' : i === n ? 'du' : ''}"><i>${i === n ? 'Du' : i > n ? 'raus' : ''}</i><small>${['BB', 'SB', 'G'][i] || ''}</small></div>`).join('')}</div>`
 
+export { btn, K, Ks, kopf, pt, balken, gd, zahlen } // auch fuer Skat
 // ---------- Bilder der Erklaerseiten ----------
 const c5 = s => s.split(' ').map(C0), HAEUF = [['Straight Flush', .03], ['Vierling', .2], ['Full House', 2.6], ['Flush', 3], ['Straße', 4.6], ['Drilling', 4.8], ['Zwei Paare', 23.5], ['Paar', 43.8], ['Hohe Karte', 17.4]]
 const topf = (a, b) => `<div class="gtopf"><div style="flex:${a}">${num(a)}<small>im Topf</small></div><div class="a" style="flex:${b}">${num(b)}<small>von dir</small></div></div>`, skala = (p, l, r) => `<div class="gsk"><b style="left:${p}%">${p} %</b><i style="left:${p}%"></i><div style="background:linear-gradient(90deg,var(--c2,#c9705c) ${p}%,var(--c3,#8fb3a4) ${p}%)"></div><span>${l}</span><span>${r}</span></div>`
-const zwei = (a, b) => `<div class="gzw">${[a, b].map(([t, x, c = '']) => `<div class="${c}"><b>${t}</b><span>${x}</span></div>`).join('')}</div>`
+export const zwei = (a, b) => `<div class="gzw">${[a, b].map(([t, x, c = '']) => `<div class="${c}"><b>${t}</b><span>${x}</span></div>`).join('')}</div>`
 const BILD = {
   karten: () => { const h = c5('HA H9'), b = c5('HK H7 C2 S5 H4'), z = five([...h, ...b]); return `${Ks(h, 'gr', z)}${Ks(b, '', z)}<div class="gwort">Flush in Herz: Diese fünf zählen</div>` },
   runden: () => { const b = c5('HK H7 C2 S5 H4'); return `<div class="grun">${[['Vor dem Flop', 0], ['Flop', 3], ['Turn', 4], ['River', 5]].map(([t, n]) => `<span>${t}</span><div class="gks kl">${b.slice(0, n).map(c => K(c)).join('')}${leer(5 - n)}</div>`).join('')}</div>` },

@@ -1,5 +1,6 @@
 // Fassungen der App, neueste zuerst: Nummer, Datum, was neu ist. Jede Veroeffentlichung bekommt eine neue Nummer (tools/release.mjs prueft das)
 export const VERSIONS = [
+  [22, '30.12.2026', ['Skat: Lernen mit Ruth, sieben Kapitel mit Prüfungen und Fragen aus deinen eigenen Spielen', 'Tipps am Tisch, die Partie zählt dann nicht für die Wertung', 'Wertung wie bei Elo', 'Spielanalyse Stich für Stich', 'Neue Spielarten: Bierlachs und Ramschrunde', 'Tempo der Gegner und Rückblick nach einer Pause, unter Einstellungen, Spieltisch']],
   [21, '29.12.2026', ['Poker: Tempo der Gegner, Plus und Minus am Regler und Chips in Big Blinds, unter Einstellungen, Spieltisch', 'Rückblick, wenn du nach einer Pause weiterspielst', 'Hände merken und ab einem Fehler noch einmal spielen', 'Stand als Datei sichern und wieder laden', 'Schließen sitzt jetzt neben der Überschrift und bleibt dort stehen']],
   [20, '28.12.2026', ['Poker: Lernen mit vier Lehrern, sieben Kapiteln und Prüfungen', 'Fragen aus deinen eigenen Händen, falsche kommen wieder', 'Auf Wunsch Tipps am Tisch, das Turnier zählt dann nicht für die Wertung', 'Fenster schließen jetzt oben rechts, auch mitten in langen Listen']],
   [19, '28.12.2026', ['Poker: fünf neue Spielarten, von Duell bis Kopfgeld', 'Abbrechen kostet keine Wertung mehr', 'Der Tisch auf der Startseite zeigt sofort, wie viele mitspielen']],

@@ -3,7 +3,7 @@ import * as E from '../app/engine.js'; import * as AI from '../app/ai.js'; impor
 const A = new URL('../app/', import.meta.url), rd = async f => { const b = fs.readFileSync(new URL(f, A)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }
 await AI.loadNets(rd)
 // Kaputter Speicher darf nichts verderben
-assert.deepEqual(cleanNotes({ v: 1, games: 'x', a: { schmieren: [1, 9, 2], quatsch: [1] } }).a, { schmieren: [1, 1, 2] }); assert.equal(cleanStats({ games: -3, got: { x: 1 } }).games, 0)
+assert.deepEqual(cleanNotes({ v: 1, games: 'x', a: { schmieren: [1, 9, 2], quatsch: [1] } }).a, { schmieren: [1, 1, 2, 0] }); assert.equal(cleanStats({ games: -3, got: { x: 1 } }).games, 0)
 { const n = freshNotes(); noteBid(n, { top: 24, passedAt: null, limit: 20 }); noteBid(n, { top: 0, passedAt: 18, limit: 24 }); noteBid(n, { top: 20, passedAt: 22, limit: 20 }); assert.deepEqual(n.bid, { brav: 1, passt: 1, mutig: 1 }) }
 const st = freshStats(), out = {}; let hands = 0
 for (const lv of ['schwer', 'leicht', 'zufall']) {

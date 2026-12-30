@@ -1,0 +1,6 @@
+// Prueft die Wertung mit gemessenen Spielen. node test/skatpunkte.mjs <messung.json …>: Wo landet wer, wie schnell, wie stark schwankt es
+import fs from 'node:fs'; import * as W from '../app/skat/wertung.js'
+const R = {}; for (const f of process.argv.slice(2)) for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(f)))) (R[k] ??= []).push(...v)
+for (const len of [3, 12, 36]) for (const [k, D] of Object.entries(R)) { const geg = W.kraft(k.split(':')[1]), bei = { 5: [], 20: [], 60: [] }, v1 = [], vs = []
+  for (let t = 0; t < 60; t++) { let e = W.neu(); for (let i = 1; i <= 60; i++) { const sum = [0, 0, 0], q = { solo: [0, 0], def: [0, 0] }; for (let j = 0; j < len; j++) { const r = D[Math.random() * D.length | 0], z = q[r[3] === 0 ? 'solo' : 'def']; for (const p of [0, 1, 2]) sum[p] += r[p]; z[0] += r[4]; z[1] += r[5] } e = W.werten(e, { geg, sum, spiele: len, q }); if (i === 1) v1.push(Math.abs(e.h[0].v)); if (i > 40) vs.push(Math.abs(e.h.at(-1).v)); bei[i]?.push(e.r) } }
+  const m = a => a.reduce((x, y) => x + y, 0) / a.length, sd = a => Math.sqrt(m(a.map(x => (x - m(a)) ** 2))); console.log(String(len).padStart(2), k.padEnd(11), Object.entries(bei).map(([i, a]) => `nach ${i}: ${m(a).toFixed(0)}±${sd(a).toFixed(0)}`).join('  '), 'erste Aenderung', m(v1).toFixed(0), 'max', Math.max(...v1), 'spaeter', m(vs).toFixed(0)) }

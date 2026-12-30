@@ -252,15 +252,18 @@ export function analyse(g) {
   }
   r.hands = g.dealt.map((h, p) => p === d && !c.hand ? [...h, ...g.found].filter(x => !g.skat.includes(x)) : h.slice())
   Object.assign(r, { trace: [], trick: [], pts: [0, 0], tricks: [0, 0], last: null, result: null, phase: 'play', turn: g.fore, lead: g.fore })
-  for (const [p, card] of g.trace) {
+  for (const [i, [p, card]] of g.trace.entries()) {
     if (p === 0) {
       const v = viewFor(r, 0), q = cardValues(v)
       if (q.length > 1) {
         const x = q.find(y => y.card === card), loss = (q[0].q - x.q) * (d === 0 || c.k === 'N' ? 1 : 4)
-        moves.push({ n: r.tricks[0] + r.tricks[1] + 1, card, best: q[0].card, loss, fit: fits(v, card), area: areaOf(v), trick: v.trick, why: loss > 0 ? explain(v, q[0].card, card) : '' })
+        moves.push({ i, n: r.tricks[0] + r.tricks[1] + 1, card, best: q[0].card, loss, fit: fits(v, card), area: areaOf(v), trick: v.trick, why: loss > 0 ? explain(v, q[0].card, card) : '', alt: q.slice(1).filter(y => y !== x).map(y => [y.card, Math.round((q[0].q - y.q) * (d === 0 || c.k === 'N' ? 1 : 4))]) })
       }
     }
     play(r, p, card)
   }
   return { drop, moves }
 }
+// Fuer den Tipp am Tisch und die Fragensammlung
+export const kartenWerte = v => cardValues(v)
+export function paare(cards, mode, lead = 0) { const d = bestDiscard(cards, mode, lead, [0, 0, 0]), o = []; for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) { const p = [cards[i], cards[j]]; o.push({ p, win: chance(d.of(p), mode) }) } return o.sort((a, b) => b.win - a.win) }
