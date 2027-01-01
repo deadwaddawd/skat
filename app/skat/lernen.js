@@ -73,6 +73,14 @@ export function fragen(k, F, n = PRUEFUNG) {
   return misch(o).map(ordne)
 }
 
+// Gezielt ueben: thema, spiel und seite wie in ki/prompts.js, leere Auswahl wird Schritt fuer Schritt weiter gefasst
+export function auswahl(s, F, { thema = 'egal', spiel = 'egal', seite = 'egal' }, n = 8) {
+  const th = { reizen: q => q.t === 'reizen', druecken: q => q.t === 'drueck', ausspielen: q => q.t === 'karte' && !lage(q.r).trick.length, legen: q => q.t === 'karte' && lage(q.r).trick.length > 0 }[thema] || (q => thema !== 'egal' || spiel === 'egal' && seite === 'egal' || q.t === 'karte')
+  const art = q => { const k = q.t === 'karte' ? q.r.k : q.g[0]; return k === 'N' ? 'null' : k === 'G' ? 'grand' : 'farbe' }, sp = q => spiel === 'egal' || art(q) === spiel, se = q => seite === 'egal' || q.t !== 'karte' || (q.r.d ? 'gegenspiel' : 'allein') === seite
+  const l = [q => th(q) && sp(q) && se(q), q => th(q) && sp(q), th].map(f => F.filter(f)).find(a => a.length) || F
+  s.runde = { k: 0, q: thema === 'zaehlen' ? fragen(7, F, n) : misch(l).slice(0, n).map(ordne), i: 0, ok: [], w: null }
+}
+
 // ---------- Fragen aus eigenen Spielen ----------
 // Zu jedem Spiel im Verlauf liegen die Fehler dabei: [Stelle, Verlust, beste Karte, Bereich, weitere schwache Karte]
 export const GEBIET = { angriff: 4, stechen: 4, druecken: 3, ausspiel: 5, schmieren: 5, sparen: 5, mitspiel: 5, null: 6 }

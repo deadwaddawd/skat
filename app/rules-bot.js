@@ -173,15 +173,20 @@ export function explain(v, best, card) {
     return win(card) && !win(best) ? 'Darunter bleiben war möglich.' : nullRank(best) > nullRank(card) ? 'Hohe Karten loswerden, solange es nichts kostet.' : 'Die tiefe Karte brauchst du hier, die hohe später nicht.'
   }
   if (!s.pos) {
-    if (T(best) && !T(card)) return solo ? 'Erst Trumpf ziehen, dann sind deine Asse und Zehnen sicherer.' : 'Trumpf nimmt dem Alleinspieler Stiche weg.'
+    if (T(best) && !T(card)) return solo ? v.hand.some(c => !T(c) && 'AT'.includes(c[1])) ? 'Erst Trumpf ziehen, dann sind deine Asse und Zehnen sicherer.' : 'Trumpf ausspielen nimmt den anderen ihre Trümpfe.' : 'Trumpf nimmt dem Alleinspieler Stiche weg.'
     if (!T(best) && T(card)) return m.master(best) ? 'In dieser Farbe kann keiner der anderen höher legen, den Trumpf kannst du sparen.' : 'Den Trumpf brauchst du später noch.'
-    if (T(best)) return m.master(best) ? 'Diesen Trumpf kann keiner der anderen überbieten.' : 'Ein anderer Trumpf hätte mehr herausgeholt.'
+    if (T(best)) return m.master(best) ? 'Diesen Trumpf kann keiner der anderen überbieten.' : eyes(best) < eyes(card) ? 'Mit einem kleinen Trumpf riskierst du weniger Augen.' : 'Dieser Trumpf war hier günstiger zum Ausspielen.'
     return m.master(best) ? 'In dieser Farbe kann keiner der anderen höher legen.' : eyes(best) < eyes(card) ? 'Mit einer kleinen Karte riskierst du weniger Augen.' : best[0] !== card[0] ? 'Diese Farbe war hier günstiger zum Ausspielen.' : 'Aus dieser Farbe war die andere Karte günstiger.'
   }
   if (win(best) && !win(card)) return `Den Stich mit ${pot} Augen konntest du übernehmen.`
   if (!win(best) && win(card)) return T(card) && !T(s.lead) ? 'Hier musstest du nicht stechen, der Trumpf ist später mehr wert.' : 'Diesen Stich konntest du laufen lassen.'
-  if (win(best)) return eyes(best) > eyes(card) ? 'Beide Karten nehmen den Stich, diese bringt mehr Augen mit.' : 'Beide Karten nehmen den Stich, die andere wäre später nützlicher.'
+  if (win(best)) { const b = s.pos === 2 ? 'Beide Karten nehmen den Stich' : 'Beide Karten liegen erst einmal vorn'; return eyes(best) > eyes(card) ? b + ', die bessere bringt mehr Augen mit.' : b + ', deine wäre später nützlicher.' }
   return eyes(best) < eyes(card) ? 'Den Stich bekommst du nicht, also Augen sparen.' : best[0] !== card[0] ? 'Diese Farbe loszuwerden hilft dir später beim Stechen.' : 'Die andere Karte wäre später nützlicher.'
+}
+// Beide Karten schlaegt niemand mehr, und sie sind gleich viel wert: kein Fehler
+export function egal(v, a, b) {
+  const s = situation(v), m = memory(v), T = c => isTrump(c, s.k); if (s.k === 'N' || s.pos || m.kind(a) !== m.kind(b)) return false
+  return !m.out.some(T) && ![a, b].some(c => m.out.some(o => m.kind(o) === m.kind(c) && beats(o, c, s.k, c)))
 }
 // Zu welchem Bereich im Notizbuch gehoert diese Entscheidung?
 export function areaOf(v) {

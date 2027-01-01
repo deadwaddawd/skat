@@ -4,7 +4,7 @@ import { features } from './features.js'
 import { initKernel, Net } from './net.js'
 import { OUTCOMES } from './bidding-data.js'
 import { ramschCard } from './ramsch.js'
-import { situation, memory, ruleLimit, ruleDeclare, ruleCard, maxims, explain, areaOf } from './rules-bot.js'
+import { situation, memory, ruleLimit, ruleDeclare, ruleCard, maxims, explain, areaOf, egal } from './rules-bot.js'
 
 const nets = {}, MODES = ['C', 'S', 'H', 'D', 'G', 'N', 'NO'], TABLE = [18, 20, 22, 23, 24, 27, 30, 33, 35, 36, 40, 44, 45, 46, 48, 50, 54, 55, 59, 60, 63, 66, 70, 72]
 export const ready = () => Object.keys(nets).length === 9
@@ -256,7 +256,7 @@ export function analyse(g) {
     if (p === 0) {
       const v = viewFor(r, 0), q = cardValues(v)
       if (q.length > 1) {
-        const x = q.find(y => y.card === card), loss = (q[0].q - x.q) * (d === 0 || c.k === 'N' ? 1 : 4)
+        const x = q.find(y => y.card === card), loss = card !== q[0].card && egal(v, q[0].card, card) ? 0 : (q[0].q - x.q) * (d === 0 || c.k === 'N' ? 1 : 4)
         moves.push({ i, n: r.tricks[0] + r.tricks[1] + 1, card, best: q[0].card, loss, fit: fits(v, card), area: areaOf(v), trick: v.trick, why: loss > 0 ? explain(v, q[0].card, card) : '', alt: q.slice(1).filter(y => y !== x).map(y => [y.card, Math.round((q[0].q - y.q) * (d === 0 || c.k === 'N' ? 1 : 4))]) })
       }
     }

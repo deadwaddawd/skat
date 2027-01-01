@@ -6,6 +6,7 @@ import { rang } from './poker/bot.js'
 import { five, say } from './poker/worte.js'
 import { sum } from './poker/verlauf.js'
 import { cardFace, cardName } from './art.js'
+import * as KI from './ki/ui.js'
 
 const KEY = 'stammtisch.guide', num = x => x.toLocaleString('de-DE'), code = c => SU[c & 3].toUpperCase() + RA[c >> 2], C0 = t => RA.indexOf(t[1]) * 4 + SU.indexOf(t[0].toLowerCase())
 let S = Q.frisch(), C, ui = { k: 1, s: 0 }, F = null, eigen = [], probiert = new Set()
@@ -119,7 +120,7 @@ export const SHEETS = {
   gwahl: () => gd(`<h2>Wer soll dir helfen?</h2><div class="gle">${IDS.map(i => `<button data-gl="${i}" class="${wer() === i ? 'on' : ''}" aria-pressed="${wer() === i}">${bild(i, 68)}<span><b>${LEHRER[i].name}</b><small>${LEHRER[i].text}</small></span></button>`).join('')}</div><div class="gpr"><small>So klingt ${name()}:</small><p>„${LEHRER[wer()].probe}“</p></div><div class="gfu">${btn('glos', `Mit ${name()} lernen`, 'm')}${btn('close', 'Zurück')}</div>`),
   gweg() {
     const u = sum(C.log().hands), r = Q.rat(S, u), neu = !Object.keys(S.kap).length, l = r.art ? w(RAT[r.art]) : !r.k ? w(FERTIG) : neu ? w(LOS) : w(NAECHSTES)
-    return gd(`<div class="gtit"><h2>Dein Weg</h2><button class="gwe" data-do="gwahl" aria-label="${name()}, Lehrer wechseln">${bild(wer(), 46)}</button></div><div class="gweg">${KAPITEL.slice(1).map((k, i) => { const n = i + 1, z = S.kap[n], ok = Q.geschafft(S, n); return `<button data-gk="${n}" class="${ok ? 'ok' : ''} ${r.k === n ? 'jetzt' : ''}"><i>${ok ? '✓' : n}</i><span><b>${k.name}</b><small>${r.k === n && r.art ? 'Für dich gerade am wichtigsten' : k.kurz}</small></span><em>${z?.best ? `${z.best}/10` : ''}</em></button>` }).join('')}</div>${sagt(l)}<div class="gfu">${btn(r.k ? 'gkap' : 'gmix', r.k ? `${neu ? 'Los mit' : 'Weiter mit'} Kapitel ${r.k}` : 'Fünf Minuten üben', 'm')}<div class="two">${btn('gstand', 'Dein Stand')}${btn('close', C.view() === 'poker' ? 'Zum Tisch' : 'Startseite')}</div></div>`)
+    return gd(`<div class="gtit"><h2>Dein Weg</h2><button class="gwe" data-do="gwahl" aria-label="${name()}, Lehrer wechseln">${bild(wer(), 46)}</button></div><div class="gweg">${KAPITEL.slice(1).map((k, i) => { const n = i + 1, z = S.kap[n], ok = Q.geschafft(S, n); return `<button data-gk="${n}" class="${ok ? 'ok' : ''} ${r.k === n ? 'jetzt' : ''}"><i>${ok ? '✓' : n}</i><span><b>${k.name}</b><small>${r.k === n && r.art ? 'Für dich gerade am wichtigsten' : k.kurz}</small></span><em>${z?.best ? `${z.best}/10` : ''}</em></button>` }).join('')}</div>${sagt(l)}<div class="gfu">${btn(r.k ? 'gkap' : 'gmix', r.k ? `${neu ? 'Los mit' : 'Weiter mit'} Kapitel ${r.k}` : 'Fünf Minuten üben', 'm')}<div class="two">${btn('gwunsch', 'Gezielt üben')}${btn('gstand', 'Dein Stand')}</div>${btn('close', C.view() === 'poker' ? 'Zum Tisch' : 'Startseite')}</div>`)
   },
   glekt() {
     const k = KAPITEL[ui.k], [t, b, x, l] = k.seiten[ui.s], auf = ui.s === k.seiten.length - 1
@@ -132,9 +133,10 @@ export const SHEETS = {
     const ok = R.w === q.a, [b, z, s, ca] = loesung(q)
     return gd(`${oben}<h2 class="gerg" role="status"><span class="${ok ? 'a' : 'rot'}">${ok ? 'Richtig:' : ['zug', 'start'].includes(q.t) ? 'Besser:' : 'Richtig wäre:'}</span> ${nenn(q)}</h2><div class="gli">${b}${z}</div><div class="gre">${sagt((ok ? '' : w(FALSCH) + ' ') + s)}${ca ? '<div class="note">Geschätzt von unserem Bot. Er ist stark, aber nicht unfehlbar.</div>' : ''}</div><div class="gfu">${btn('gnext', auf ? 'Zum Ergebnis' : 'Nächste Frage', 'm')}</div>`, 'loes')
   },
+  gwunsch: () => gd(`<h2>Gezielt üben</h2><div class="kiw">${Object.entries(Q.THEMA).map(([t, k]) => `<button class="btn" data-gw="${t}">${KAPITEL[k].name}</button>`).join('')}</div>${KI.wunsch('poker')}${btn('gweg', 'Zurück', 'm')}`),
   gende() {
     const e = ui.ende; if (!e) return SHEETS.gweg(); const ok = e.k && e.r >= Q.GESCHAFFT, f = e.n - e.r, r = Q.rat(S, sum(C.log().hands)), t = !e.k ? 'mix' : ok ? 'gut' : e.r >= 6 ? 'fast' : 'schwach'
-    return gd(`<h2>${!e.k ? 'Fertig geübt' : ok ? `${KAPITEL[e.k].name} geschafft` : 'Noch nicht geschafft'}</h2><div class="gerb"><b>${e.r}</b><span>von ${e.n} richtig</span></div><div class="gpt">${e.ok.map(x => `<u class="${x ? 'on' : 'rot'}"></u>`).join('')}</div>${e.k && !ok ? `<p>Zum Bestehen brauchst du ${Q.GESCHAFFT}.</p>` : ''}${f ? `<p class="dim">${f === 1 ? 'Die falsche Frage kommt' : `Die ${f} falschen Fragen kommen`} morgen wieder.</p>` : ''}${sagt(w(ENDE[t]))}<div class="gfu">${!e.k ? btn('gweg', 'Dein Weg', 'm') : ok ? r.k ? btn('gkap', `Weiter mit Kapitel ${r.k}`, 'm') : btn('gweg', 'Dein Weg', 'm') : btn('gles', 'Erklärung lesen', 'm')}${e.k && !ok ? btn('gpruef', 'Neue Prüfung') : ''}${e.k ? btn('gweg', 'Dein Weg') : btn('close', C.view() === 'poker' ? 'Zum Tisch' : 'Startseite')}</div>`)
+    return gd(`<h2>${!e.k ? 'Fertig geübt' : ok ? `${KAPITEL[e.k].name} geschafft` : 'Noch nicht geschafft'}</h2><div class="gerb"><b>${e.r}</b><span>von ${e.n} richtig</span></div><div class="gpt">${e.ok.map(x => `<u class="${x ? 'on' : 'rot'}"></u>`).join('')}</div>${e.k && !ok ? `<p>Zum Bestehen brauchst du ${Q.GESCHAFFT}.</p>` : ''}${f ? `<p class="dim">${f === 1 ? 'Die falsche Frage kommt' : `Die ${f} falschen Fragen kommen`} morgen wieder.</p>` : ''}${sagt(w(ENDE[t]))}${KI.pruefEnde('poker', e.R)}<div class="gfu">${!e.k ? btn('gweg', 'Dein Weg', 'm') : ok ? r.k ? btn('gkap', `Weiter mit Kapitel ${r.k}`, 'm') : btn('gweg', 'Dein Weg', 'm') : btn('gles', 'Erklärung lesen', 'm')}${e.k && !ok ? btn('gpruef', 'Neue Prüfung') : ''}${e.k ? btn('gweg', 'Dein Weg') : btn('close', C.view() === 'poker' ? 'Zum Tisch' : 'Startseite')}</div>`)
   },
   gstand() {
     const q = [1, 2, 3, 4, 5, 6, 7].map(k => [k, Q.quote(S, k)]), da = q.filter(x => x[1] !== null).sort((a, b) => b[1] - a[1]), n = Q.dran(S).length, sp = S.wdh.length - n, g = [1, 2, 3, 4, 5, 6, 7].filter(k => Q.geschafft(S, k)).length
@@ -161,12 +163,14 @@ function sammeln() {
 const auf = k => { C.sheet(k); clearTimeout(sammeln.k); sammeln.k = setTimeout(sammeln, 500) }, hoch = () => { const e = document.querySelector('#sheet'); if (e) e.scrollTop = 0 }
 const pruef = k => laden(() => { if (S.runde?.k !== k || ui.neu) Q.pruefung(S, k, F); ui.neu = false; save(); auf('gfrage'); hoch() })
 const lies = k => { ui.k = k; ui.s = 0; Q.kap(S, k).gelesen = true; save(); auf('glekt') }
+export const uebe = x => laden(() => { Q.auswahl(S, F, x); save(); auf('gfrage'); hoch() })
 const kapitel = k => { ui.k = k; if (S.runde?.k === k || (wer() === 'kolja' && !Q.kap(S, k).gelesen)) return pruef(k); lies(k) }
 export const DO = {
   guide: () => auf(S.wer ? 'gweg' : 'gwahl'), gwahl: () => auf('gwahl'), glos: () => { S.wer ??= 'ruth'; save(); auf('gweg') }, gweg: () => auf('gweg'), gstand: () => auf('gstand'),
   gkap: () => kapitel(Q.rat(S, sum(C.log().hands)).k || 1), gles: () => lies(ui.ende?.k || ui.k), gpruef: () => { if (C.offen() === 'gende') { ui.k = ui.ende.k; ui.neu = true } pruef(ui.k) },
   gweiter: () => { if (ui.s + 1 >= KAPITEL[ui.k].seiten.length) return pruef(ui.k); ui.s++; hoch() },
-  gnext: () => { const R = S.runde; if (!Q.weiter(S)) { ui.ende = { k: R.k, r: R.ok.reduce((a, b) => a + b, 0), n: R.q.length, ok: R.ok }; S.runde = null; auf('gende') } save(); hoch() },
+  gnext: () => { const R = S.runde; if (!Q.weiter(S)) { ui.ende = { k: R.k, r: R.ok.reduce((a, b) => a + b, 0), n: R.q.length, ok: R.ok }; S.runde = null; auf('gende'); ui.ende.R = R } save(); hoch() },
+  gwunsch: () => auf('gwunsch'),
   gmix: () => laden(() => { if (!S.runde || S.runde.k) { Q.mischung(S, F, eigen); eigen = eigen.filter(q => !S.runde.q.includes(q)) } save(); auf('gfrage'); hoch() }),
   gtisch: () => { S.tisch = !S.tisch; save() },
   ghilfe: () => { ui.tipp = null; const h = C.hilfe(); if (!h) return; if (!h.fragen) tippen(h); C.sheet('ghilfe') }, ghja: () => { C.mitHilfe(); tippen(C.hilfe()) }, ghmehr: () => { ui.tipp.n = Math.min(3, ui.tipp.n + 1); C.gemerkt(ui.tipp) }
@@ -176,5 +180,6 @@ function tippen(h) { const x = h.alt || h.rechne(); if (!h.alt) { x.n = 1; x.fra
 export function click(d) {
   if (d.gl) { S.wer = d.gl; save(); return true }
   if (d.gk) { kapitel(+d.gk); return true }
+  if (d.gw) { uebe({ thema: d.gw }); return true }
   if (d.ga !== undefined) { const R = S.runde, q = R?.q[R.i]; if (!R || R.w !== null) return true; Q.antwort(S, q.t === 'zug' ? d.ga : +d.ga); save(); hoch(); return true }
 }

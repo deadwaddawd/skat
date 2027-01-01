@@ -66,6 +66,7 @@ export const freshNotes = () => ({ v: 1, games: 0, a: {}, bid: { brav: 0, passt:
 export function cleanNotes(s) {
   const d = freshNotes(); if (!s || s.v !== 1) return d
   const num = x => Number.isFinite(x) && x >= 0 ? x : 0
+  if (Array.isArray(s.f)) d.f = s.f.filter(x => Array.isArray(x) && typeof x[0] === 'string' && typeof x[1] === 'string' && x[2] >= 1 && x[2] <= 7).slice(-60)
   d.games = num(s.games); for (const k in d.bid) d.bid[k] = num(s.bid?.[k])
   for (const k in AREAS) if (Array.isArray(s.a?.[k])) { const [n, b, t, l] = s.a[k].map(num); d.a[k] = [n, Math.min(n, b), t || 0, l || 0] }
   for (const r of ROLES) {

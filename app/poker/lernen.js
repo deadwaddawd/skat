@@ -98,7 +98,7 @@ const morgens = (t, tage) => { const d = new Date(t); d.setHours(4, 0, 0, 0); re
 export const dran = (s, t = Date.now()) => s.wdh.filter(w => w.am <= t)
 // Antwort auf die laufende Frage. Falsche kommen nach 1, 3 und 7 Tagen wieder
 export function antwort(s, wahl, t = Date.now()) {
-  const R = s.runde, q = R.q[R.i], ok = wahl === q.a; if (R.w !== null) return ok; R.w = wahl; R.ok.push(ok ? 1 : 0)
+  const R = s.runde, q = R.q[R.i], ok = wahl === q.a; if (R.w !== null) return ok; R.w = wahl; R.ok.push(ok ? 1 : 0); (R.g ??= [])[R.i] = wahl
   const z = kap(s, q.k); z.l = [...z.l, ok ? 1 : 0].slice(-20); if (q.id && !s.fort.includes(q.id)) s.fort = [...s.fort, q.id].slice(-300)
   const key = JSON.stringify(q), i = s.wdh.findIndex(w => JSON.stringify(w.q) === key)
   if (i >= 0) { const w = s.wdh[i]; if (!ok) Object.assign(w, { s: 0, am: morgens(t, 1) }); else if (w.am <= t && ++w.s >= STUFEN.length) s.wdh.splice(i, 1); else w.am = morgens(t, STUFEN[w.s]) }
@@ -112,6 +112,8 @@ export function mischung(s, F, eigen = [], n = 8) {
   const q = [...dran(s).slice(0, 4).map(w => w.q), ...eigen.slice(0, 3)], ks = [1, 2, 3, 4, 5, 6, 7].filter(k => s.kap[k]?.l.length || s.kap[k]?.gelesen || geschafft(s, k)), pool = ks.length ? ks.sort((a, b) => (quote(s, a) ?? 0) - (quote(s, b) ?? 0)).slice(0, 4) : [2, 3, 4]
   for (let i = 0; q.length < n; i++) q.push(...fragen(pool[i % pool.length], F, 4).slice(0, 1)); s.runde = { k: 0, q, i: 0, ok: [], w: null }
 }
+export const THEMA = { rang: 1, start: 2, preis: 3, setzen: 4, platz: 5, lesen: 6, push: 7 }
+export function auswahl(s, F, { thema }, n = 8) { if (!THEMA[thema]) return mischung(s, F, [], n); s.runde = { k: 0, q: fragen(THEMA[thema], F, n), i: 0, ok: [], w: null } }
 // Welches Kapitel bringt gerade am meisten? Erst die teuerste Schwaeche aus gespielten Haenden, sonst der Reihe nach
 export const PASST = { lose: 3, raus: 3, brav: 4, 'maß': 4, wild: 6 }
 export function rat(s, u) { const k = u.n >= 15 && PASST[u.worst]; if (k && !geschafft(s, k)) return { k, art: u.worst }; for (let i = 1; i <= KAP; i++) if (!geschafft(s, i)) return { k: i }; return { k: 0 } }

@@ -5,6 +5,7 @@ import { bild, btn, K, Ks, kopf, pt, balken, gd, zwei, zahlen } from './guide.js
 import { BASE, points, isTrump, matadors, winner, sortHand, legal, beats } from './engine.js'
 import { memory, areaOf } from './rules-bot.js'
 import { SYM, SUITNAME, label } from './art.js'
+import * as KI from './ki/ui.js'
 
 const KEY = 'stammtisch.skatguide', LEHRER = 'Ruth', WER = 'ruth'
 let S = Q.sauber(null), C, ui = { k: 1, s: 0 }, F = null
@@ -74,6 +75,7 @@ function loesung(q) { // Bild, Zahlen, Satz, geschaetzt?
   const v = Q.lage(q.r), b = q.o[q.a]; return [`<div class="gneb">${v.trick.length ? stichbild(q, [...v.trick, [0, b]], winner([...v.trick, [0, b]], q.r.k)) : K(b, 'gross')}</div>`, q.w ? quote(q, q.o.map(Q.kname)) : '', Q.warum(v, b, q.o.find((c, i) => i !== q.a)), 1]
 }
 
+const WUNSCH = [['Thema', [['Reizen', { thema: 'reizen' }], ['Drücken', { thema: 'druecken' }], ['Ausspielen', { thema: 'ausspielen' }], ['Karte zulegen', { thema: 'legen' }], ['Mitzählen', { thema: 'zaehlen' }]]], ['Spiel', [['Allein', { seite: 'allein', spiel: 'farbe' }], ['Gegen das Alleinspiel', { seite: 'gegenspiel', spiel: 'farbe' }], ['Grand', { spiel: 'grand' }], ['Null allein', { spiel: 'null', seite: 'allein' }], ['Gegen Null', { spiel: 'null', seite: 'gegenspiel' }]]]]
 // ---------- Ansichten ----------
 const DAUER = 'Fünf Minuten üben', zurueck = () => btn('close', C.view() === 'table' ? 'Zum Tisch' : 'Startseite')
 // Das Fenster liegt ueber der Hand, darum steht sie noch einmal darin
@@ -81,7 +83,7 @@ const tischhand = () => { const s = C.stelle(); if (!s) return ''; const { g } =
 export const SHEETS = {
   sweg() {
     const r = rat(), neu = !Object.keys(S.kap).length
-    return gd(`<div class="gtit"><h2>Dein Weg</h2></div><div class="gweg">${KAPITEL.slice(1).map((k, i) => { const n = i + 1, z = S.kap[n], ok = Q.geschafft(S, n); return `<button data-sk="${n}" class="${ok ? 'ok' : ''} ${r.k === n ? 'jetzt' : ''}"><i>${ok ? '✓' : n}</i><span><b>${k.name}</b><small>${r.k === n && r.art ? 'Für dich gerade am wichtigsten' : k.kurz}</small></span><em>${z?.best ? `${z.best}/10` : ''}</em></button>` }).join('')}</div>${sagt(r.art ? RAT[r.art] : !r.k ? FERTIG : neu ? LOS : NAECHSTES)}<div class="gfu">${btn(r.k ? 'skap' : 'smix', r.k ? `${neu ? 'Los mit' : 'Weiter mit'} Kapitel ${r.k}` : DAUER, 'm')}<div class="two">${btn('sstand', 'Dein Stand')}${zurueck()}</div></div>`)
+    return gd(`<div class="gtit"><h2>Dein Weg</h2></div><div class="gweg">${KAPITEL.slice(1).map((k, i) => { const n = i + 1, z = S.kap[n], ok = Q.geschafft(S, n); return `<button data-sk="${n}" class="${ok ? 'ok' : ''} ${r.k === n ? 'jetzt' : ''}"><i>${ok ? '✓' : n}</i><span><b>${k.name}</b><small>${r.k === n && r.art ? 'Für dich gerade am wichtigsten' : k.kurz}</small></span><em>${z?.best ? `${z.best}/10` : ''}</em></button>` }).join('')}</div>${sagt(r.art ? RAT[r.art] : !r.k ? FERTIG : neu ? LOS : NAECHSTES)}<div class="gfu">${btn(r.k ? 'skap' : 'smix', r.k ? `${neu ? 'Los mit' : 'Weiter mit'} Kapitel ${r.k}` : DAUER, 'm')}<div class="two">${btn('swunsch', 'Gezielt üben')}${btn('sstand', 'Dein Stand')}</div>${zurueck()}</div>`)
   },
   slekt() {
     const k = KAPITEL[ui.k], [t, b, x, l] = k.seiten[ui.s], auf = ui.s === k.seiten.length - 1
@@ -94,9 +96,10 @@ export const SHEETS = {
     const ok = R.w === q.a, [b, z, s, ca] = loesung(q)
     return gd(`${oben}<h2 class="gerg" role="status"><span class="${ok ? 'a' : 'rot'}">${ok ? 'Richtig:' : ca ? 'Besser:' : 'Richtig wäre:'}</span> ${nenn(q)}</h2><div class="gli">${b}${z}</div><div class="gre">${sagt((ok ? '' : FALSCH + ' ') + s)}${ca ? '<div class="note">Geschätzt von der Skat-KI. Sie ist stark, aber nicht unfehlbar.</div>' : ''}</div><div class="gfu">${btn('snext', R.i === R.q.length - 1 ? 'Zum Ergebnis' : 'Nächste Frage', 'm')}</div>`, 'loes')
   },
+  swunsch: () => gd(`<h2>Gezielt üben</h2>${WUNSCH.map(([t, l]) => `<div><div class="lab">${t}</div><div class="kiw">${l.map(([n, x]) => `<button class="btn" data-sw='${JSON.stringify(x)}'>${n}</button>`).join('')}</div></div>`).join('')}${KI.wunsch('skat')}${btn('sweg', 'Zurück', 'm')}`),
   sende() {
     const e = ui.ende; if (!e) return SHEETS.sweg(); const ok = e.k && e.r >= Q.GESCHAFFT, f = e.n - e.r, r = rat()
-    return gd(`<h2>${!e.k ? 'Fertig geübt' : ok ? `${KAPITEL[e.k].name} geschafft` : 'Noch nicht geschafft'}</h2><div class="gerb"><b>${e.r}</b><span>von ${e.n} richtig</span></div><div class="gpt">${e.ok.map(x => `<u class="${x ? 'on' : 'rot'}"></u>`).join('')}</div>${e.k && !ok ? `<p>Zum Bestehen brauchst du ${Q.GESCHAFFT}.</p>` : ''}${f ? `<p class="dim">${f === 1 ? 'Die falsche Frage kommt' : `Die ${f} falschen Fragen kommen`} morgen wieder.</p>` : ''}${sagt(ENDE[!e.k ? 'mix' : ok ? 'gut' : e.r >= 6 ? 'fast' : 'schwach'])}<div class="gfu">${!e.k ? btn('sweg', 'Dein Weg', 'm') : ok ? r.k ? btn('skap', `Weiter mit Kapitel ${r.k}`, 'm') : btn('sweg', 'Dein Weg', 'm') : btn('sles', 'Erklärung lesen', 'm')}${e.k && !ok ? btn('spruef', 'Neue Prüfung') : ''}${e.k && (r.k || !ok) ? btn('sweg', 'Dein Weg') : !e.k ? zurueck() : ''}</div>`)
+    return gd(`<h2>${!e.k ? 'Fertig geübt' : ok ? `${KAPITEL[e.k].name} geschafft` : 'Noch nicht geschafft'}</h2><div class="gerb"><b>${e.r}</b><span>von ${e.n} richtig</span></div><div class="gpt">${e.ok.map(x => `<u class="${x ? 'on' : 'rot'}"></u>`).join('')}</div>${e.k && !ok ? `<p>Zum Bestehen brauchst du ${Q.GESCHAFFT}.</p>` : ''}${f ? `<p class="dim">${f === 1 ? 'Die falsche Frage kommt' : `Die ${f} falschen Fragen kommen`} morgen wieder.</p>` : ''}${sagt(ENDE[!e.k ? 'mix' : ok ? 'gut' : e.r >= 6 ? 'fast' : 'schwach'])}${KI.pruefEnde('skat', e.R)}<div class="gfu">${!e.k ? btn('sweg', 'Dein Weg', 'm') : ok ? r.k ? btn('skap', `Weiter mit Kapitel ${r.k}`, 'm') : btn('sweg', 'Dein Weg', 'm') : btn('sles', 'Erklärung lesen', 'm')}${e.k && !ok ? btn('spruef', 'Neue Prüfung') : ''}${e.k && (r.k || !ok) ? btn('sweg', 'Dein Weg') : !e.k ? zurueck() : ''}</div>`)
   },
   sstand() {
     const q = [1, 2, 3, 4, 5, 6, 7].map(k => [k, Q.quote(S, k)]), da = q.filter(x => x[1] !== null).sort((a, b) => b[1] - a[1]), n = Q.dran(S).length, sp = S.wdh.length - n, g = q.filter(([k]) => Q.geschafft(S, k)).length, ei = eigen().length
@@ -137,15 +140,18 @@ const auf = k => C.sheet(k), hoch = () => { const e = document.querySelector('#s
 const pruef = k => laden(() => { if (S.runde?.k !== k || ui.neu) Q.pruefung(S, k, F); ui.neu = false; save(); auf('sfrage'); hoch() })
 const lies = k => { ui.k = k; ui.s = 0; Q.kap(S, k).gelesen = true; save(); auf('slekt') }
 const kapitel = k => { ui.k = k; S.runde?.k === k ? pruef(k) : lies(k) }
+export const uebe = x => laden(() => { Q.auswahl(S, F, x); save(); auf('sfrage'); hoch() })
 export const amZug = () => !!C.stelle()
 export const DO = {
   slernen: () => auf('sweg'), sweg: () => auf('sweg'), sstand: () => auf('sstand'), skap: () => kapitel(rat().k || 1), sles: () => lies(ui.ende?.k || ui.k), spruef: () => { if (C.offen() === 'sende') { ui.k = ui.ende.k; ui.neu = true } pruef(ui.k) },
   sweiter: () => { if (ui.s + 1 >= KAPITEL[ui.k].seiten.length) return pruef(ui.k); ui.s++; hoch() },
-  snext: () => { const R = S.runde; if (!R) return; if (!Q.weiter(S)) { ui.ende = { k: R.k, r: R.ok.reduce((a, b) => a + b, 0), n: R.q.length, ok: R.ok }; S.runde = null; auf('sende') } save(); hoch() },
+  snext: () => { const R = S.runde; if (!R) return; if (!Q.weiter(S)) { ui.ende = { k: R.k, r: R.ok.reduce((a, b) => a + b, 0), n: R.q.length, ok: R.ok }; S.runde = null; auf('sende'); ui.ende.R = R } save(); hoch() },
+  swunsch: () => auf('swunsch'),
   smix: () => laden(() => { if (!S.runde || S.runde.k) Q.mischung(S, F, eigen()); save(); auf('sfrage'); hoch() }),
   stipp: () => { if (!C.stelle()) return; ui.fragt = C.fragt(); if (!ui.fragt) { C.mitHilfe(); rechne() } auf('stipp') }, stja: () => { ui.fragt = false; C.mitHilfe(); rechne() }, stmehr: () => { ui.tipp.n = Math.min(3, ui.tipp.n + 1) }
 }
 export function click(d) {
   if (d.sk) { kapitel(+d.sk); return true }
+  if (d.sw) { uebe(JSON.parse(d.sw)); return true }
   if (d.sa !== undefined) { const R = S.runde; if (R && R.w === null) { Q.antwort(S, +d.sa); save(); hoch() } return true }
 }
